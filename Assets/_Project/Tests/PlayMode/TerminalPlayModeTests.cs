@@ -50,6 +50,46 @@ namespace StockSim.Tests
         }
 
         [UnityTest]
+        public IEnumerator QuotePalette_ChangesBothDirectionsAndKeepsFlatNeutral()
+        {
+            bool previous = QuoteColors.RedUp;
+            try
+            {
+                var ui = new MarketView(_root);
+                var prefs = new TerminalPrefs();
+                ui.BindPrefs(prefs);
+                ui.PrefsChanged += () => ui.ApplyLive(prefs);
+                ui.ShowSettings();
+                yield return null;
+
+                var red = _root.Q<Button>("red-up");
+                var green = _root.Q<Button>("green-up");
+                Color up = QuoteColors.ForChange(1);
+                Color down = QuoteColors.ForChange(-1);
+                Color flat = QuoteColors.ForChange(0);
+                Assert.Greater(up.r, up.g);
+                Assert.Greater(down.g, down.r);
+                Assert.AreEqual(flat.r, flat.g);
+                Assert.AreEqual(flat.g, flat.b);
+                Assert.IsTrue(red.ClassListContains("is-on"));
+                Activate(green);
+                yield return null;
+                Assert.IsFalse(prefs.RedUp);
+                Assert.IsTrue(green.ClassListContains("is-on"));
+                Assert.IsFalse(red.ClassListContains("is-on"));
+                Assert.AreEqual(down, QuoteColors.ForChange(1));
+                Assert.AreEqual(up, QuoteColors.ForChange(-1));
+                Assert.AreEqual(flat, QuoteColors.ForChange(0));
+                Activate(red);
+                yield return null;
+                Assert.IsTrue(prefs.RedUp);
+                Assert.AreEqual(up, QuoteColors.ForChange(1));
+                Assert.AreEqual(down, QuoteColors.ForChange(-1));
+            }
+            finally { QuoteColors.RedUp = previous; }
+        }
+
+        [UnityTest]
         public IEnumerator Terminal_SwitchesPeriodAndPrefillsPriceWithoutSubmitting()
         {
             var ui = new MarketView(_root);

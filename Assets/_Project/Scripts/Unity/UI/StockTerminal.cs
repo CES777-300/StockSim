@@ -314,7 +314,9 @@ namespace StockSim.Unity
         {
             foreach (var row in _depth) row.Bind(_current);
             _mid.text = _current.Market.Prices.Last.ToYuanString();
-            _midChange.text = Signed(_current.FindBook(_current.ActiveTicker).ChangeBps());
+            int change = _current.FindBook(_current.ActiveTicker).ChangeBps();
+            _midChange.text = Signed(change);
+            _midChange.style.color = QuoteColors.ForChange(change);
             var bars = _current.TodayMinutes;
             Show(_tapeEmpty, bars.Count == 0);
             long total = 0;

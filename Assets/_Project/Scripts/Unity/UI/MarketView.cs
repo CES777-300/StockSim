@@ -332,8 +332,8 @@ namespace StockSim.Unity
             _low.text = low.ToYuanString();
             _limitUp.text = limitUp.ToYuanString();
             _limitDown.text = limitDown.ToYuanString();
-            _high.style.color = QuoteColors.Up;
-            _low.style.color = QuoteColors.Down;
+            _high.style.color = QuoteColors.ForChange(high.Units - prev.Units);
+            _low.style.color = QuoteColors.ForChange(low.Units - prev.Units);
         }
 
         public void SetAccount(Money cash, Money spendable, Money equity)
@@ -806,7 +806,7 @@ namespace StockSim.Unity
             }
             VisualElement group;
             group = Group("行情与图表");
-            group.Add(ToggleRow("上涨用亮色显示", _prefs.RedUp, value => { _prefs.RedUp = value; PrefsChanged?.Invoke(); }));
+            group.Add(QuotePaletteRow());
             group.Add(ToggleRow("默认看分时", _prefs.DefaultMinute, value => { _prefs.DefaultMinute = value; PrefsChanged?.Invoke(); }));
             group.Add(ToggleRow("分时显示昨收线", _prefs.ShowPrevClose, value => { _prefs.ShowPrevClose = value; PrefsChanged?.Invoke(); }));
             group.Add(StepRow("字号", _prefs.FontSize, 13, 18, value => { _prefs.FontSize = value; PrefsChanged?.Invoke(); }, 1));
@@ -838,6 +838,32 @@ namespace StockSim.Unity
             group.Add(KeyRow("下一开盘", _prefs.NextOpenKey, value => { _prefs.NextOpenKey = value; PrefsChanged?.Invoke(); }));
 
             return box;
+        }
+
+        VisualElement QuotePaletteRow()
+        {
+            var row = Row("setting-line");
+            row.Add(new Label("涨跌配色"));
+            var red = new Button { name = "red-up", text = "红涨绿跌" };
+            var green = new Button { name = "green-up", text = "绿涨红跌" };
+            void Render()
+            {
+                On(red, _prefs.RedUp);
+                On(green, !_prefs.RedUp);
+            }
+            void Select(bool redUp)
+            {
+                if (_prefs.RedUp == redUp) return;
+                _prefs.RedUp = redUp;
+                Render();
+                PrefsChanged?.Invoke();
+            }
+            red.clicked += () => Select(true);
+            green.clicked += () => Select(false);
+            row.Add(red);
+            row.Add(green);
+            Render();
+            return row;
         }
 
         VisualElement ToggleRow(string label, bool value, Action<bool> set)

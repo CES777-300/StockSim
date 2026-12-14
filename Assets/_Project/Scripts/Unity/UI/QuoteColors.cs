@@ -6,12 +6,12 @@ namespace StockSim.Unity
     {
         public static bool RedUp = true;
 
-        static readonly Color Bright = Color.white;
-        static readonly Color Dim = new Color32(167,167,167,255);
-        public static readonly Color Flat = new Color32(205,205,205,255);
+        static readonly Color Red = new Color32(255, 86, 98, 255);
+        static readonly Color Green = new Color32(34, 211, 133, 255);
+        public static readonly Color Flat = new Color32(186, 186, 186, 255);
 
-        public static Color Up => RedUp ? Bright : Dim;
-        public static Color Down => RedUp ? Dim : Bright;
+        public static Color Up => RedUp ? Red : Green;
+        public static Color Down => RedUp ? Green : Red;
 
         public static Color ForChange(long diffUnits)
         {

@@ -262,7 +262,7 @@ namespace StockSim.Unity
                 float yClose = Y(candle.Close.Units, min, max, bottom, height);
                 float center = x + slot * 0.5f;
                 painter.strokeColor = color;
-                painter.lineWidth = 1.4f;
+                painter.lineWidth = 1.6f;
                 if (!LineMode) Line(painter, center, yLow, center, yHigh);
                 float bodyW = Mathf.Clamp(slot * 0.68f, 1f, 36f);
                 float bodyBottom = Mathf.Min(yOpen, yClose);
@@ -272,13 +272,14 @@ namespace StockSim.Unity
                 if (!LineMode)
                 {
                     FillRect(painter, center - bodyW * 0.5f, bodyBottom, bodyW, bodyTop - bodyBottom, color);
-                    if (candle.Close.Units > candle.Open.Units && bodyW >= 5 && bodyTop - bodyBottom > 4)
-                        FillRect(painter, center - bodyW * 0.5f + 1.4f, bodyBottom + 1.4f,
-                            bodyW - 2.8f, bodyTop - bodyBottom - 2.8f, new Color(0.055f,0.055f,0.055f));
+                    const float edge = 1.8f;
+                    if (candle.Close.Units > candle.Open.Units && bodyW >= 5 && bodyTop - bodyBottom > 5)
+                        FillRect(painter, center - bodyW * 0.5f + edge, bodyBottom + edge,
+                            bodyW - 2 * edge, bodyTop - bodyBottom - 2 * edge, Desk.Background);
                 }
                 float volH = volHeight * (candle.Volume / (float)maxVol);
                 Color vol = color;
-                vol.a = 0.45f;
+                vol.a = 0.68f;
                 FillRect(painter, center - bodyW * 0.5f, volBottom - Mathf.Max(1f, volH), bodyW, Mathf.Max(1f, volH), vol);
             }
 
