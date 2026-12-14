@@ -1,0 +1,3794 @@
+[
+  {
+    "ticker": "LJ001",
+    "name": "临江精密",
+    "exchange": "dongfang",
+    "sector": "机械设备",
+    "board": "main",
+    "startPriceUnits": 123400,
+    "floatShares": 200000
+  },
+  {
+    "ticker": "DF002",
+    "name": "江左银行",
+    "exchange": "dongfang",
+    "sector": "银行",
+    "board": "main",
+    "startPriceUnits": 86000,
+    "floatShares": 800000
+  },
+  {
+    "ticker": "DF003",
+    "name": "青禾医药",
+    "exchange": "dongfang",
+    "sector": "医药生物",
+    "board": "main",
+    "startPriceUnits": 214500,
+    "floatShares": 300000
+  },
+  {
+    "ticker": "XB101",
+    "name": "星澜科技",
+    "exchange": "dongfang",
+    "sector": "半导体",
+    "board": "growth",
+    "startPriceUnits": 312000,
+    "floatShares": 80000,
+    "limitBps": 2000
+  },
+  {
+    "ticker": "XB102",
+    "name": "北境锂业",
+    "exchange": "dongfang",
+    "sector": "新能源",
+    "board": "growth",
+    "startPriceUnits": 156800,
+    "floatShares": 60000,
+    "limitBps": 2000
+  },
+  {
+    "ticker": "XB103",
+    "name": "潮声传媒",
+    "exchange": "dongfang",
+    "sector": "传媒",
+    "board": "growth",
+    "startPriceUnits": 98000,
+    "floatShares": 50000,
+    "limitBps": 2000
+  },
+  {
+    "ticker": "US001",
+    "name": "北岸科技",
+    "exchange": "xindalu",
+    "sector": "软件服务",
+    "board": "main",
+    "startPriceUnits": 1860000,
+    "floatShares": 500000
+  },
+  {
+    "ticker": "US002",
+    "name": "河谷零售",
+    "exchange": "xindalu",
+    "sector": "商贸零售",
+    "board": "main",
+    "startPriceUnits": 420000,
+    "floatShares": 800000
+  },
+  {
+    "ticker": "HK001",
+    "name": "港湾地产",
+    "exchange": "xiangjiang",
+    "sector": "房地产",
+    "board": "main",
+    "startPriceUnits": 76000,
+    "floatShares": 1000000
+  },
+  {
+    "ticker": "HK002",
+    "name": "维港航运",
+    "exchange": "xiangjiang",
+    "sector": "交通运输",
+    "board": "main",
+    "startPriceUnits": 54000,
+    "floatShares": 700000
+  },
+  {
+    "ticker": "CC001",
+    "name": "链上金币",
+    "exchange": "crypto",
+    "sector": "公链",
+    "board": "coin",
+    "startPriceUnits": 640000,
+    "floatShares": 2000000
+  },
+  {
+    "ticker": "CC002",
+    "name": "雾域币",
+    "exchange": "crypto",
+    "sector": "迷因币",
+    "board": "coin",
+    "startPriceUnits": 28000,
+    "floatShares": 5000000
+  },
+  {
+    "ticker": "CM001",
+    "name": "北海原油",
+    "exchange": "dazong",
+    "sector": "原油",
+    "board": "future",
+    "startPriceUnits": 780000,
+    "floatShares": 100000
+  },
+  {
+    "ticker": "CM002",
+    "name": "江州大豆",
+    "exchange": "dazong",
+    "sector": "大豆",
+    "board": "future",
+    "startPriceUnits": 450000,
+    "floatShares": 80000
+  },
+  {
+    "ticker": "CM003",
+    "name": "赤铜",
+    "exchange": "dazong",
+    "sector": "铜",
+    "board": "future",
+    "startPriceUnits": 320000,
+    "floatShares": 60000
+  },
+  {
+    "ticker": "DF1001",
+    "name": "秋水农商行",
+    "exchange": "dongfang",
+    "sector": "银行",
+    "board": "main",
+    "startPriceUnits": 738800,
+    "floatShares": 1172000
+  },
+  {
+    "ticker": "DF1002",
+    "name": "栖霞银行",
+    "exchange": "dongfang",
+    "sector": "银行",
+    "board": "main",
+    "startPriceUnits": 94900,
+    "floatShares": 400000
+  },
+  {
+    "ticker": "DF1003",
+    "name": "知止城商行",
+    "exchange": "dongfang",
+    "sector": "银行",
+    "board": "main",
+    "startPriceUnits": 607600,
+    "floatShares": 1395000
+  },
+  {
+    "ticker": "DF1004",
+    "name": "疏桐城商行",
+    "exchange": "dongfang",
+    "sector": "银行",
+    "board": "main",
+    "startPriceUnits": 178600,
+    "floatShares": 477000
+  },
+  {
+    "ticker": "DF1005",
+    "name": "云岫城商行",
+    "exchange": "dongfang",
+    "sector": "银行",
+    "board": "main",
+    "startPriceUnits": 400400,
+    "floatShares": 543000
+  },
+  {
+    "ticker": "DF1006",
+    "name": "石渠城商行",
+    "exchange": "dongfang",
+    "sector": "银行",
+    "board": "main",
+    "startPriceUnits": 88900,
+    "floatShares": 924000
+  },
+  {
+    "ticker": "DF1007",
+    "name": "晏如银行",
+    "exchange": "dongfang",
+    "sector": "银行",
+    "board": "main",
+    "startPriceUnits": 619400,
+    "floatShares": 576000
+  },
+  {
+    "ticker": "DF1008",
+    "name": "嘉木证券",
+    "exchange": "dongfang",
+    "sector": "证券",
+    "board": "main",
+    "startPriceUnits": 596400,
+    "floatShares": 692000
+  },
+  {
+    "ticker": "DF1009",
+    "name": "白露资本",
+    "exchange": "dongfang",
+    "sector": "证券",
+    "board": "main",
+    "startPriceUnits": 599600,
+    "floatShares": 616000
+  },
+  {
+    "ticker": "DF1010",
+    "name": "澄明证券",
+    "exchange": "dongfang",
+    "sector": "证券",
+    "board": "main",
+    "startPriceUnits": 282300,
+    "floatShares": 1932000
+  },
+  {
+    "ticker": "DF1011",
+    "name": "拾光证券",
+    "exchange": "dongfang",
+    "sector": "证券",
+    "board": "main",
+    "startPriceUnits": 96100,
+    "floatShares": 748000
+  },
+  {
+    "ticker": "DF1012",
+    "name": "听松资本",
+    "exchange": "dongfang",
+    "sector": "证券",
+    "board": "main",
+    "startPriceUnits": 351400,
+    "floatShares": 1160000
+  },
+  {
+    "ticker": "DF1013",
+    "name": "抱朴投行",
+    "exchange": "dongfang",
+    "sector": "证券",
+    "board": "main",
+    "startPriceUnits": 503500,
+    "floatShares": 1668000
+  },
+  {
+    "ticker": "DF1014",
+    "name": "兰亭资本",
+    "exchange": "dongfang",
+    "sector": "证券",
+    "board": "main",
+    "startPriceUnits": 109800,
+    "floatShares": 502000
+  },
+  {
+    "ticker": "DF1015",
+    "name": "照野投行",
+    "exchange": "dongfang",
+    "sector": "证券",
+    "board": "main",
+    "startPriceUnits": 140700,
+    "floatShares": 1194000
+  },
+  {
+    "ticker": "DF1016",
+    "name": "归舟保险",
+    "exchange": "dongfang",
+    "sector": "保险",
+    "board": "main",
+    "startPriceUnits": 65800,
+    "floatShares": 1557000
+  },
+  {
+    "ticker": "DF1017",
+    "name": "石渠人寿",
+    "exchange": "dongfang",
+    "sector": "保险",
+    "board": "main",
+    "startPriceUnits": 67200,
+    "floatShares": 1705000
+  },
+  {
+    "ticker": "DF1018",
+    "name": "疏影保险",
+    "exchange": "dongfang",
+    "sector": "保险",
+    "board": "main",
+    "startPriceUnits": 542600,
+    "floatShares": 455000
+  },
+  {
+    "ticker": "DF1019",
+    "name": "嘉木保险",
+    "exchange": "dongfang",
+    "sector": "保险",
+    "board": "main",
+    "startPriceUnits": 728800,
+    "floatShares": 622000
+  },
+  {
+    "ticker": "DF1020",
+    "name": "怀瑾人寿",
+    "exchange": "dongfang",
+    "sector": "保险",
+    "board": "main",
+    "startPriceUnits": 629700,
+    "floatShares": 1672000
+  },
+  {
+    "ticker": "DF1021",
+    "name": "长风人寿",
+    "exchange": "dongfang",
+    "sector": "保险",
+    "board": "main",
+    "startPriceUnits": 538700,
+    "floatShares": 99000
+  },
+  {
+    "ticker": "DF1022",
+    "name": "月白保险",
+    "exchange": "dongfang",
+    "sector": "保险",
+    "board": "main",
+    "startPriceUnits": 509900,
+    "floatShares": 1136000
+  },
+  {
+    "ticker": "DF1023",
+    "name": "云岫保险",
+    "exchange": "dongfang",
+    "sector": "保险",
+    "board": "main",
+    "startPriceUnits": 145100,
+    "floatShares": 556000
+  },
+  {
+    "ticker": "DF1024",
+    "name": "照野地产",
+    "exchange": "dongfang",
+    "sector": "房地产",
+    "board": "main",
+    "startPriceUnits": 319200,
+    "floatShares": 1704000
+  },
+  {
+    "ticker": "DF1025",
+    "name": "青鸟地产",
+    "exchange": "dongfang",
+    "sector": "房地产",
+    "board": "main",
+    "startPriceUnits": 517600,
+    "floatShares": 1305000
+  },
+  {
+    "ticker": "DF1026",
+    "name": "嘉木发展",
+    "exchange": "dongfang",
+    "sector": "房地产",
+    "board": "main",
+    "startPriceUnits": 415200,
+    "floatShares": 1597000
+  },
+  {
+    "ticker": "DF1027",
+    "name": "松风地产",
+    "exchange": "dongfang",
+    "sector": "房地产",
+    "board": "main",
+    "startPriceUnits": 438400,
+    "floatShares": 1276000
+  },
+  {
+    "ticker": "DF1028",
+    "name": "秋水置业",
+    "exchange": "dongfang",
+    "sector": "房地产",
+    "board": "main",
+    "startPriceUnits": 197800,
+    "floatShares": 1301000
+  },
+  {
+    "ticker": "DF1029",
+    "name": "循理发展",
+    "exchange": "dongfang",
+    "sector": "房地产",
+    "board": "main",
+    "startPriceUnits": 537300,
+    "floatShares": 1143000
+  },
+  {
+    "ticker": "DF1030",
+    "name": "长风发展",
+    "exchange": "dongfang",
+    "sector": "房地产",
+    "board": "main",
+    "startPriceUnits": 415600,
+    "floatShares": 1560000
+  },
+  {
+    "ticker": "DF1031",
+    "name": "听潮置业",
+    "exchange": "dongfang",
+    "sector": "房地产",
+    "board": "main",
+    "startPriceUnits": 759000,
+    "floatShares": 1656000
+  },
+  {
+    "ticker": "DF1032",
+    "name": "临川建工",
+    "exchange": "dongfang",
+    "sector": "建筑建材",
+    "board": "main",
+    "startPriceUnits": 96200,
+    "floatShares": 297000
+  },
+  {
+    "ticker": "DF1033",
+    "name": "听松建工",
+    "exchange": "dongfang",
+    "sector": "建筑建材",
+    "board": "main",
+    "startPriceUnits": 437500,
+    "floatShares": 1078000
+  },
+  {
+    "ticker": "DF1034",
+    "name": "白露建工",
+    "exchange": "dongfang",
+    "sector": "建筑建材",
+    "board": "main",
+    "startPriceUnits": 96800,
+    "floatShares": 1658000
+  },
+  {
+    "ticker": "DF1035",
+    "name": "松风水泥",
+    "exchange": "dongfang",
+    "sector": "建筑建材",
+    "board": "main",
+    "startPriceUnits": 406200,
+    "floatShares": 1436000
+  },
+  {
+    "ticker": "DF1036",
+    "name": "知止水泥",
+    "exchange": "dongfang",
+    "sector": "建筑建材",
+    "board": "main",
+    "startPriceUnits": 716000,
+    "floatShares": 785000
+  },
+  {
+    "ticker": "DF1037",
+    "name": "青鸟建工",
+    "exchange": "dongfang",
+    "sector": "建筑建材",
+    "board": "main",
+    "startPriceUnits": 299800,
+    "floatShares": 717000
+  },
+  {
+    "ticker": "DF1038",
+    "name": "澄明建材",
+    "exchange": "dongfang",
+    "sector": "建筑建材",
+    "board": "main",
+    "startPriceUnits": 694200,
+    "floatShares": 1268000
+  },
+  {
+    "ticker": "DF1039",
+    "name": "望潮建工",
+    "exchange": "dongfang",
+    "sector": "建筑建材",
+    "board": "main",
+    "startPriceUnits": 257900,
+    "floatShares": 801000
+  },
+  {
+    "ticker": "DF1040",
+    "name": "临川航运",
+    "exchange": "dongfang",
+    "sector": "交通运输",
+    "board": "main",
+    "startPriceUnits": 70700,
+    "floatShares": 710000
+  },
+  {
+    "ticker": "DF1041",
+    "name": "怀瑾航运",
+    "exchange": "dongfang",
+    "sector": "交通运输",
+    "board": "main",
+    "startPriceUnits": 765200,
+    "floatShares": 251000
+  },
+  {
+    "ticker": "DF1042",
+    "name": "梧桐航运",
+    "exchange": "dongfang",
+    "sector": "交通运输",
+    "board": "main",
+    "startPriceUnits": 462700,
+    "floatShares": 146000
+  },
+  {
+    "ticker": "DF1043",
+    "name": "青鸟航运",
+    "exchange": "dongfang",
+    "sector": "交通运输",
+    "board": "main",
+    "startPriceUnits": 132100,
+    "floatShares": 624000
+  },
+  {
+    "ticker": "DF1044",
+    "name": "松风航空",
+    "exchange": "dongfang",
+    "sector": "交通运输",
+    "board": "main",
+    "startPriceUnits": 640200,
+    "floatShares": 790000
+  },
+  {
+    "ticker": "DF1045",
+    "name": "晚晴物流",
+    "exchange": "dongfang",
+    "sector": "交通运输",
+    "board": "main",
+    "startPriceUnits": 316400,
+    "floatShares": 268000
+  },
+  {
+    "ticker": "DF1046",
+    "name": "听松航运",
+    "exchange": "dongfang",
+    "sector": "交通运输",
+    "board": "main",
+    "startPriceUnits": 373300,
+    "floatShares": 1187000
+  },
+  {
+    "ticker": "DF1047",
+    "name": "云岫航运",
+    "exchange": "dongfang",
+    "sector": "交通运输",
+    "board": "main",
+    "startPriceUnits": 100300,
+    "floatShares": 1544000
+  },
+  {
+    "ticker": "DF1048",
+    "name": "远舟乳业",
+    "exchange": "dongfang",
+    "sector": "食品饮料",
+    "board": "main",
+    "startPriceUnits": 85300,
+    "floatShares": 1123000
+  },
+  {
+    "ticker": "DF1049",
+    "name": "梧桐食品",
+    "exchange": "dongfang",
+    "sector": "食品饮料",
+    "board": "main",
+    "startPriceUnits": 651600,
+    "floatShares": 555000
+  },
+  {
+    "ticker": "DF1050",
+    "name": "青浦酒业",
+    "exchange": "dongfang",
+    "sector": "食品饮料",
+    "board": "main",
+    "startPriceUnits": 393900,
+    "floatShares": 294000
+  },
+  {
+    "ticker": "DF1051",
+    "name": "栖霞食品",
+    "exchange": "dongfang",
+    "sector": "食品饮料",
+    "board": "main",
+    "startPriceUnits": 283500,
+    "floatShares": 1624000
+  },
+  {
+    "ticker": "DF1052",
+    "name": "嘉木食品",
+    "exchange": "dongfang",
+    "sector": "食品饮料",
+    "board": "main",
+    "startPriceUnits": 687400,
+    "floatShares": 1520000
+  },
+  {
+    "ticker": "DF1053",
+    "name": "临川酒业",
+    "exchange": "dongfang",
+    "sector": "食品饮料",
+    "board": "main",
+    "startPriceUnits": 390000,
+    "floatShares": 201000
+  },
+  {
+    "ticker": "DF1054",
+    "name": "兰亭食品",
+    "exchange": "dongfang",
+    "sector": "食品饮料",
+    "board": "main",
+    "startPriceUnits": 268500,
+    "floatShares": 1458000
+  },
+  {
+    "ticker": "DF1055",
+    "name": "澄明酒业",
+    "exchange": "dongfang",
+    "sector": "食品饮料",
+    "board": "main",
+    "startPriceUnits": 790700,
+    "floatShares": 195000
+  },
+  {
+    "ticker": "DF1056",
+    "name": "远舟厨电",
+    "exchange": "dongfang",
+    "sector": "家用电器",
+    "board": "main",
+    "startPriceUnits": 691400,
+    "floatShares": 679000
+  },
+  {
+    "ticker": "DF1057",
+    "name": "未央电器",
+    "exchange": "dongfang",
+    "sector": "家用电器",
+    "board": "main",
+    "startPriceUnits": 585700,
+    "floatShares": 931000
+  },
+  {
+    "ticker": "DF1058",
+    "name": "望舒电器",
+    "exchange": "dongfang",
+    "sector": "家用电器",
+    "board": "main",
+    "startPriceUnits": 318200,
+    "floatShares": 100000
+  },
+  {
+    "ticker": "DF1059",
+    "name": "怀瑾家电",
+    "exchange": "dongfang",
+    "sector": "家用电器",
+    "board": "main",
+    "startPriceUnits": 279900,
+    "floatShares": 413000
+  },
+  {
+    "ticker": "DF1060",
+    "name": "兰亭电器",
+    "exchange": "dongfang",
+    "sector": "家用电器",
+    "board": "main",
+    "startPriceUnits": 647100,
+    "floatShares": 1278000
+  },
+  {
+    "ticker": "DF1061",
+    "name": "梧桐家电",
+    "exchange": "dongfang",
+    "sector": "家用电器",
+    "board": "main",
+    "startPriceUnits": 686600,
+    "floatShares": 959000
+  },
+  {
+    "ticker": "DF1062",
+    "name": "照野家电",
+    "exchange": "dongfang",
+    "sector": "家用电器",
+    "board": "main",
+    "startPriceUnits": 387500,
+    "floatShares": 962000
+  },
+  {
+    "ticker": "DF1063",
+    "name": "白露电器",
+    "exchange": "dongfang",
+    "sector": "家用电器",
+    "board": "main",
+    "startPriceUnits": 41400,
+    "floatShares": 1413000
+  },
+  {
+    "ticker": "DF1064",
+    "name": "远舟百货",
+    "exchange": "dongfang",
+    "sector": "商贸零售",
+    "board": "main",
+    "startPriceUnits": 120900,
+    "floatShares": 1545000
+  },
+  {
+    "ticker": "DF1065",
+    "name": "知微商贸",
+    "exchange": "dongfang",
+    "sector": "商贸零售",
+    "board": "main",
+    "startPriceUnits": 248700,
+    "floatShares": 827000
+  },
+  {
+    "ticker": "DF1066",
+    "name": "听雨商贸",
+    "exchange": "dongfang",
+    "sector": "商贸零售",
+    "board": "main",
+    "startPriceUnits": 702400,
+    "floatShares": 1835000
+  },
+  {
+    "ticker": "DF1067",
+    "name": "拾光商贸",
+    "exchange": "dongfang",
+    "sector": "商贸零售",
+    "board": "main",
+    "startPriceUnits": 466900,
+    "floatShares": 292000
+  },
+  {
+    "ticker": "DF1068",
+    "name": "松风商贸",
+    "exchange": "dongfang",
+    "sector": "商贸零售",
+    "board": "main",
+    "startPriceUnits": 696700,
+    "floatShares": 448000
+  },
+  {
+    "ticker": "DF1069",
+    "name": "抱朴零售",
+    "exchange": "dongfang",
+    "sector": "商贸零售",
+    "board": "main",
+    "startPriceUnits": 299000,
+    "floatShares": 1493000
+  },
+  {
+    "ticker": "DF1070",
+    "name": "澄明百货",
+    "exchange": "dongfang",
+    "sector": "商贸零售",
+    "board": "main",
+    "startPriceUnits": 231900,
+    "floatShares": 1381000
+  },
+  {
+    "ticker": "DF1071",
+    "name": "石渠零售",
+    "exchange": "dongfang",
+    "sector": "商贸零售",
+    "board": "main",
+    "startPriceUnits": 502000,
+    "floatShares": 1508000
+  },
+  {
+    "ticker": "DF1072",
+    "name": "松风生物",
+    "exchange": "dongfang",
+    "sector": "医药生物",
+    "board": "main",
+    "startPriceUnits": 427300,
+    "floatShares": 1852000
+  },
+  {
+    "ticker": "DF1073",
+    "name": "梧桐制药",
+    "exchange": "dongfang",
+    "sector": "医药生物",
+    "board": "main",
+    "startPriceUnits": 309000,
+    "floatShares": 480000
+  },
+  {
+    "ticker": "DF1074",
+    "name": "拾光生物",
+    "exchange": "dongfang",
+    "sector": "医药生物",
+    "board": "main",
+    "startPriceUnits": 617800,
+    "floatShares": 1675000
+  },
+  {
+    "ticker": "DF1075",
+    "name": "归舟制药",
+    "exchange": "dongfang",
+    "sector": "医药生物",
+    "board": "main",
+    "startPriceUnits": 654900,
+    "floatShares": 1405000
+  },
+  {
+    "ticker": "DF1076",
+    "name": "青浦生物",
+    "exchange": "dongfang",
+    "sector": "医药生物",
+    "board": "main",
+    "startPriceUnits": 763900,
+    "floatShares": 873000
+  },
+  {
+    "ticker": "DF1077",
+    "name": "知止制药",
+    "exchange": "dongfang",
+    "sector": "医药生物",
+    "board": "main",
+    "startPriceUnits": 665200,
+    "floatShares": 1505000
+  },
+  {
+    "ticker": "DF1078",
+    "name": "疏影医药",
+    "exchange": "dongfang",
+    "sector": "医药生物",
+    "board": "main",
+    "startPriceUnits": 352200,
+    "floatShares": 1820000
+  },
+  {
+    "ticker": "DF1079",
+    "name": "嘉木半导体",
+    "exchange": "dongfang",
+    "sector": "半导体",
+    "board": "main",
+    "startPriceUnits": 622900,
+    "floatShares": 693000
+  },
+  {
+    "ticker": "DF1080",
+    "name": "照野半导体",
+    "exchange": "dongfang",
+    "sector": "半导体",
+    "board": "main",
+    "startPriceUnits": 749500,
+    "floatShares": 1497000
+  },
+  {
+    "ticker": "DF1081",
+    "name": "未央芯片",
+    "exchange": "dongfang",
+    "sector": "半导体",
+    "board": "main",
+    "startPriceUnits": 270400,
+    "floatShares": 110000
+  },
+  {
+    "ticker": "DF1082",
+    "name": "澄明微电子",
+    "exchange": "dongfang",
+    "sector": "半导体",
+    "board": "main",
+    "startPriceUnits": 406900,
+    "floatShares": 148000
+  },
+  {
+    "ticker": "DF1083",
+    "name": "归舟芯片",
+    "exchange": "dongfang",
+    "sector": "半导体",
+    "board": "main",
+    "startPriceUnits": 431300,
+    "floatShares": 1287000
+  },
+  {
+    "ticker": "DF1084",
+    "name": "青浦半导体",
+    "exchange": "dongfang",
+    "sector": "半导体",
+    "board": "main",
+    "startPriceUnits": 470100,
+    "floatShares": 519000
+  },
+  {
+    "ticker": "DF1085",
+    "name": "致远半导体",
+    "exchange": "dongfang",
+    "sector": "半导体",
+    "board": "main",
+    "startPriceUnits": 705900,
+    "floatShares": 778000
+  },
+  {
+    "ticker": "DF1086",
+    "name": "临川软件",
+    "exchange": "dongfang",
+    "sector": "软件服务",
+    "board": "main",
+    "startPriceUnits": 351000,
+    "floatShares": 376000
+  },
+  {
+    "ticker": "DF1087",
+    "name": "观复数据",
+    "exchange": "dongfang",
+    "sector": "软件服务",
+    "board": "main",
+    "startPriceUnits": 631300,
+    "floatShares": 643000
+  },
+  {
+    "ticker": "DF1088",
+    "name": "远舟信息",
+    "exchange": "dongfang",
+    "sector": "软件服务",
+    "board": "main",
+    "startPriceUnits": 67400,
+    "floatShares": 246000
+  },
+  {
+    "ticker": "DF1089",
+    "name": "未央数据",
+    "exchange": "dongfang",
+    "sector": "软件服务",
+    "board": "main",
+    "startPriceUnits": 174500,
+    "floatShares": 811000
+  },
+  {
+    "ticker": "DF1090",
+    "name": "秋水信息",
+    "exchange": "dongfang",
+    "sector": "软件服务",
+    "board": "main",
+    "startPriceUnits": 468400,
+    "floatShares": 685000
+  },
+  {
+    "ticker": "DF1091",
+    "name": "栖霞信息",
+    "exchange": "dongfang",
+    "sector": "软件服务",
+    "board": "main",
+    "startPriceUnits": 249500,
+    "floatShares": 737000
+  },
+  {
+    "ticker": "DF1092",
+    "name": "长风数据",
+    "exchange": "dongfang",
+    "sector": "软件服务",
+    "board": "main",
+    "startPriceUnits": 736700,
+    "floatShares": 926000
+  },
+  {
+    "ticker": "DF1093",
+    "name": "月白数据",
+    "exchange": "dongfang",
+    "sector": "软件服务",
+    "board": "main",
+    "startPriceUnits": 122100,
+    "floatShares": 405000
+  },
+  {
+    "ticker": "DF1094",
+    "name": "栖霞网络",
+    "exchange": "dongfang",
+    "sector": "通信设备",
+    "board": "main",
+    "startPriceUnits": 120000,
+    "floatShares": 481000
+  },
+  {
+    "ticker": "DF1095",
+    "name": "知止网络",
+    "exchange": "dongfang",
+    "sector": "通信设备",
+    "board": "main",
+    "startPriceUnits": 34700,
+    "floatShares": 885000
+  },
+  {
+    "ticker": "DF1096",
+    "name": "晚晴通信",
+    "exchange": "dongfang",
+    "sector": "通信设备",
+    "board": "main",
+    "startPriceUnits": 681400,
+    "floatShares": 1390000
+  },
+  {
+    "ticker": "DF1097",
+    "name": "月白网络",
+    "exchange": "dongfang",
+    "sector": "通信设备",
+    "board": "main",
+    "startPriceUnits": 536900,
+    "floatShares": 405000
+  },
+  {
+    "ticker": "DF1098",
+    "name": "致远通信",
+    "exchange": "dongfang",
+    "sector": "通信设备",
+    "board": "main",
+    "startPriceUnits": 695600,
+    "floatShares": 400000
+  },
+  {
+    "ticker": "DF1099",
+    "name": "抱朴网络",
+    "exchange": "dongfang",
+    "sector": "通信设备",
+    "board": "main",
+    "startPriceUnits": 252000,
+    "floatShares": 1285000
+  },
+  {
+    "ticker": "DF1100",
+    "name": "致远网络",
+    "exchange": "dongfang",
+    "sector": "通信设备",
+    "board": "main",
+    "startPriceUnits": 740400,
+    "floatShares": 565000
+  },
+  {
+    "ticker": "DF1101",
+    "name": "听潮通信",
+    "exchange": "dongfang",
+    "sector": "通信设备",
+    "board": "main",
+    "startPriceUnits": 438200,
+    "floatShares": 1356000
+  },
+  {
+    "ticker": "DF1102",
+    "name": "南枝新能源",
+    "exchange": "dongfang",
+    "sector": "新能源",
+    "board": "main",
+    "startPriceUnits": 737700,
+    "floatShares": 1785000
+  },
+  {
+    "ticker": "DF1103",
+    "name": "云岫光伏",
+    "exchange": "dongfang",
+    "sector": "新能源",
+    "board": "main",
+    "startPriceUnits": 732100,
+    "floatShares": 691000
+  },
+  {
+    "ticker": "DF1104",
+    "name": "平沙光伏",
+    "exchange": "dongfang",
+    "sector": "新能源",
+    "board": "main",
+    "startPriceUnits": 468700,
+    "floatShares": 940000
+  },
+  {
+    "ticker": "DF1105",
+    "name": "归舟锂业",
+    "exchange": "dongfang",
+    "sector": "新能源",
+    "board": "main",
+    "startPriceUnits": 710900,
+    "floatShares": 268000
+  },
+  {
+    "ticker": "DF1106",
+    "name": "平沙新能源",
+    "exchange": "dongfang",
+    "sector": "新能源",
+    "board": "main",
+    "startPriceUnits": 756200,
+    "floatShares": 1576000
+  },
+  {
+    "ticker": "DF1107",
+    "name": "知止光伏",
+    "exchange": "dongfang",
+    "sector": "新能源",
+    "board": "main",
+    "startPriceUnits": 155900,
+    "floatShares": 1722000
+  },
+  {
+    "ticker": "DF1108",
+    "name": "长风光伏",
+    "exchange": "dongfang",
+    "sector": "新能源",
+    "board": "main",
+    "startPriceUnits": 376500,
+    "floatShares": 290000
+  },
+  {
+    "ticker": "DF1109",
+    "name": "归舟电力",
+    "exchange": "dongfang",
+    "sector": "电力公用",
+    "board": "main",
+    "startPriceUnits": 352100,
+    "floatShares": 1091000
+  },
+  {
+    "ticker": "DF1110",
+    "name": "晏如电力",
+    "exchange": "dongfang",
+    "sector": "电力公用",
+    "board": "main",
+    "startPriceUnits": 53100,
+    "floatShares": 1482000
+  },
+  {
+    "ticker": "DF1111",
+    "name": "兰亭能源",
+    "exchange": "dongfang",
+    "sector": "电力公用",
+    "board": "main",
+    "startPriceUnits": 684300,
+    "floatShares": 1346000
+  },
+  {
+    "ticker": "DF1112",
+    "name": "梧桐水务",
+    "exchange": "dongfang",
+    "sector": "电力公用",
+    "board": "main",
+    "startPriceUnits": 378600,
+    "floatShares": 1675000
+  },
+  {
+    "ticker": "DF1113",
+    "name": "观复水务",
+    "exchange": "dongfang",
+    "sector": "电力公用",
+    "board": "main",
+    "startPriceUnits": 415400,
+    "floatShares": 750000
+  },
+  {
+    "ticker": "DF1114",
+    "name": "白露水务",
+    "exchange": "dongfang",
+    "sector": "电力公用",
+    "board": "main",
+    "startPriceUnits": 658800,
+    "floatShares": 97000
+  },
+  {
+    "ticker": "DF1115",
+    "name": "梧桐能源",
+    "exchange": "dongfang",
+    "sector": "电力公用",
+    "board": "main",
+    "startPriceUnits": 393200,
+    "floatShares": 637000
+  },
+  {
+    "ticker": "DF1116",
+    "name": "石渠水务",
+    "exchange": "dongfang",
+    "sector": "电力公用",
+    "board": "main",
+    "startPriceUnits": 143700,
+    "floatShares": 1273000
+  },
+  {
+    "ticker": "DF1117",
+    "name": "知止机械",
+    "exchange": "dongfang",
+    "sector": "机械设备",
+    "board": "main",
+    "startPriceUnits": 556800,
+    "floatShares": 1622000
+  },
+  {
+    "ticker": "DF1118",
+    "name": "疏桐装备",
+    "exchange": "dongfang",
+    "sector": "机械设备",
+    "board": "main",
+    "startPriceUnits": 198900,
+    "floatShares": 317000
+  },
+  {
+    "ticker": "DF1119",
+    "name": "兰亭精密",
+    "exchange": "dongfang",
+    "sector": "机械设备",
+    "board": "main",
+    "startPriceUnits": 385900,
+    "floatShares": 1935000
+  },
+  {
+    "ticker": "DF1120",
+    "name": "未央精密",
+    "exchange": "dongfang",
+    "sector": "机械设备",
+    "board": "main",
+    "startPriceUnits": 223500,
+    "floatShares": 1158000
+  },
+  {
+    "ticker": "DF1121",
+    "name": "白露精密",
+    "exchange": "dongfang",
+    "sector": "机械设备",
+    "board": "main",
+    "startPriceUnits": 625000,
+    "floatShares": 920000
+  },
+  {
+    "ticker": "DF1122",
+    "name": "抱朴装备",
+    "exchange": "dongfang",
+    "sector": "机械设备",
+    "board": "main",
+    "startPriceUnits": 684200,
+    "floatShares": 1213000
+  },
+  {
+    "ticker": "DF1123",
+    "name": "致远精密",
+    "exchange": "dongfang",
+    "sector": "机械设备",
+    "board": "main",
+    "startPriceUnits": 358400,
+    "floatShares": 361000
+  },
+  {
+    "ticker": "DF1124",
+    "name": "澄明动力",
+    "exchange": "dongfang",
+    "sector": "汽车",
+    "board": "main",
+    "startPriceUnits": 624700,
+    "floatShares": 508000
+  },
+  {
+    "ticker": "DF1125",
+    "name": "观复汽车",
+    "exchange": "dongfang",
+    "sector": "汽车",
+    "board": "main",
+    "startPriceUnits": 268600,
+    "floatShares": 1968000
+  },
+  {
+    "ticker": "DF1126",
+    "name": "照野动力",
+    "exchange": "dongfang",
+    "sector": "汽车",
+    "board": "main",
+    "startPriceUnits": 23700,
+    "floatShares": 769000
+  },
+  {
+    "ticker": "DF1127",
+    "name": "知止汽车",
+    "exchange": "dongfang",
+    "sector": "汽车",
+    "board": "main",
+    "startPriceUnits": 24400,
+    "floatShares": 1760000
+  },
+  {
+    "ticker": "DF1128",
+    "name": "知微汽车",
+    "exchange": "dongfang",
+    "sector": "汽车",
+    "board": "main",
+    "startPriceUnits": 283300,
+    "floatShares": 661000
+  },
+  {
+    "ticker": "DF1129",
+    "name": "望潮动力",
+    "exchange": "dongfang",
+    "sector": "汽车",
+    "board": "main",
+    "startPriceUnits": 655500,
+    "floatShares": 213000
+  },
+  {
+    "ticker": "DF1130",
+    "name": "观复汽配",
+    "exchange": "dongfang",
+    "sector": "汽车",
+    "board": "main",
+    "startPriceUnits": 429000,
+    "floatShares": 631000
+  },
+  {
+    "ticker": "DF1131",
+    "name": "青浦汽配",
+    "exchange": "dongfang",
+    "sector": "汽车",
+    "board": "main",
+    "startPriceUnits": 32000,
+    "floatShares": 983000
+  },
+  {
+    "ticker": "DF1132",
+    "name": "南枝传媒",
+    "exchange": "dongfang",
+    "sector": "传媒",
+    "board": "main",
+    "startPriceUnits": 343800,
+    "floatShares": 1001000
+  },
+  {
+    "ticker": "DF1133",
+    "name": "澄明传媒",
+    "exchange": "dongfang",
+    "sector": "传媒",
+    "board": "main",
+    "startPriceUnits": 482600,
+    "floatShares": 1670000
+  },
+  {
+    "ticker": "DF1134",
+    "name": "致远传媒",
+    "exchange": "dongfang",
+    "sector": "传媒",
+    "board": "main",
+    "startPriceUnits": 772300,
+    "floatShares": 1278000
+  },
+  {
+    "ticker": "DF1135",
+    "name": "知微传媒",
+    "exchange": "dongfang",
+    "sector": "传媒",
+    "board": "main",
+    "startPriceUnits": 465200,
+    "floatShares": 321000
+  },
+  {
+    "ticker": "DF1136",
+    "name": "听松文化",
+    "exchange": "dongfang",
+    "sector": "传媒",
+    "board": "main",
+    "startPriceUnits": 48600,
+    "floatShares": 953000
+  },
+  {
+    "ticker": "DF1137",
+    "name": "疏影文化",
+    "exchange": "dongfang",
+    "sector": "传媒",
+    "board": "main",
+    "startPriceUnits": 348200,
+    "floatShares": 1165000
+  },
+  {
+    "ticker": "DF1138",
+    "name": "观复影业",
+    "exchange": "dongfang",
+    "sector": "传媒",
+    "board": "main",
+    "startPriceUnits": 317100,
+    "floatShares": 1946000
+  },
+  {
+    "ticker": "NL1001",
+    "name": "蓝岭半导体",
+    "exchange": "xindalu",
+    "sector": "半导体",
+    "board": "main",
+    "startPriceUnits": 197700,
+    "floatShares": 1921000
+  },
+  {
+    "ticker": "NL1002",
+    "name": "雪松芯片",
+    "exchange": "xindalu",
+    "sector": "半导体",
+    "board": "main",
+    "startPriceUnits": 431500,
+    "floatShares": 1349000
+  },
+  {
+    "ticker": "NL1003",
+    "name": "灯塔微电子",
+    "exchange": "xindalu",
+    "sector": "半导体",
+    "board": "main",
+    "startPriceUnits": 717700,
+    "floatShares": 1061000
+  },
+  {
+    "ticker": "NL1004",
+    "name": "湖区芯片",
+    "exchange": "xindalu",
+    "sector": "半导体",
+    "board": "main",
+    "startPriceUnits": 69700,
+    "floatShares": 1512000
+  },
+  {
+    "ticker": "NL1005",
+    "name": "枫湾半导体",
+    "exchange": "xindalu",
+    "sector": "半导体",
+    "board": "main",
+    "startPriceUnits": 332700,
+    "floatShares": 1651000
+  },
+  {
+    "ticker": "NL1006",
+    "name": "雪松半导体",
+    "exchange": "xindalu",
+    "sector": "半导体",
+    "board": "main",
+    "startPriceUnits": 178400,
+    "floatShares": 714000
+  },
+  {
+    "ticker": "NL1007",
+    "name": "矿脉半导体",
+    "exchange": "xindalu",
+    "sector": "半导体",
+    "board": "main",
+    "startPriceUnits": 27100,
+    "floatShares": 432000
+  },
+  {
+    "ticker": "NL1008",
+    "name": "五岭数据",
+    "exchange": "xindalu",
+    "sector": "软件服务",
+    "board": "main",
+    "startPriceUnits": 769200,
+    "floatShares": 381000
+  },
+  {
+    "ticker": "NL1009",
+    "name": "黑松软件",
+    "exchange": "xindalu",
+    "sector": "软件服务",
+    "board": "main",
+    "startPriceUnits": 318600,
+    "floatShares": 370000
+  },
+  {
+    "ticker": "NL1010",
+    "name": "西洲软件",
+    "exchange": "xindalu",
+    "sector": "软件服务",
+    "board": "main",
+    "startPriceUnits": 148800,
+    "floatShares": 1396000
+  },
+  {
+    "ticker": "NL1011",
+    "name": "麦田信息",
+    "exchange": "xindalu",
+    "sector": "软件服务",
+    "board": "main",
+    "startPriceUnits": 281300,
+    "floatShares": 1468000
+  },
+  {
+    "ticker": "NL1012",
+    "name": "内河信息",
+    "exchange": "xindalu",
+    "sector": "软件服务",
+    "board": "main",
+    "startPriceUnits": 93500,
+    "floatShares": 286000
+  },
+  {
+    "ticker": "NL1013",
+    "name": "长岛软件",
+    "exchange": "xindalu",
+    "sector": "软件服务",
+    "board": "main",
+    "startPriceUnits": 462500,
+    "floatShares": 1484000
+  },
+  {
+    "ticker": "NL1014",
+    "name": "谷仓在线",
+    "exchange": "xindalu",
+    "sector": "互联网",
+    "board": "main",
+    "startPriceUnits": 99200,
+    "floatShares": 1259000
+  },
+  {
+    "ticker": "NL1015",
+    "name": "枫湾在线",
+    "exchange": "xindalu",
+    "sector": "互联网",
+    "board": "main",
+    "startPriceUnits": 257100,
+    "floatShares": 125000
+  },
+  {
+    "ticker": "NL1016",
+    "name": "橡林在线",
+    "exchange": "xindalu",
+    "sector": "互联网",
+    "board": "main",
+    "startPriceUnits": 357800,
+    "floatShares": 1549000
+  },
+  {
+    "ticker": "NL1017",
+    "name": "黑松互联",
+    "exchange": "xindalu",
+    "sector": "互联网",
+    "board": "main",
+    "startPriceUnits": 232600,
+    "floatShares": 834000
+  },
+  {
+    "ticker": "NL1018",
+    "name": "五岭网络",
+    "exchange": "xindalu",
+    "sector": "互联网",
+    "board": "main",
+    "startPriceUnits": 746600,
+    "floatShares": 236000
+  },
+  {
+    "ticker": "NL1019",
+    "name": "长岛互联",
+    "exchange": "xindalu",
+    "sector": "互联网",
+    "board": "main",
+    "startPriceUnits": 378400,
+    "floatShares": 1319000
+  },
+  {
+    "ticker": "NL1020",
+    "name": "六湾互联",
+    "exchange": "xindalu",
+    "sector": "互联网",
+    "board": "main",
+    "startPriceUnits": 182000,
+    "floatShares": 1272000
+  },
+  {
+    "ticker": "NL1021",
+    "name": "白桦智能",
+    "exchange": "xindalu",
+    "sector": "消费电子",
+    "board": "main",
+    "startPriceUnits": 657700,
+    "floatShares": 855000
+  },
+  {
+    "ticker": "NL1022",
+    "name": "雪松电子",
+    "exchange": "xindalu",
+    "sector": "消费电子",
+    "board": "main",
+    "startPriceUnits": 134200,
+    "floatShares": 641000
+  },
+  {
+    "ticker": "NL1023",
+    "name": "岩城智能",
+    "exchange": "xindalu",
+    "sector": "消费电子",
+    "board": "main",
+    "startPriceUnits": 190100,
+    "floatShares": 1009000
+  },
+  {
+    "ticker": "NL1024",
+    "name": "岩城科技",
+    "exchange": "xindalu",
+    "sector": "消费电子",
+    "board": "main",
+    "startPriceUnits": 259700,
+    "floatShares": 1456000
+  },
+  {
+    "ticker": "NL1025",
+    "name": "七星智能",
+    "exchange": "xindalu",
+    "sector": "消费电子",
+    "board": "main",
+    "startPriceUnits": 789600,
+    "floatShares": 243000
+  },
+  {
+    "ticker": "NL1026",
+    "name": "红枫电子",
+    "exchange": "xindalu",
+    "sector": "消费电子",
+    "board": "main",
+    "startPriceUnits": 649600,
+    "floatShares": 565000
+  },
+  {
+    "ticker": "NL1027",
+    "name": "松谷科技",
+    "exchange": "xindalu",
+    "sector": "消费电子",
+    "board": "main",
+    "startPriceUnits": 522800,
+    "floatShares": 110000
+  },
+  {
+    "ticker": "NL1028",
+    "name": "西洲基因",
+    "exchange": "xindalu",
+    "sector": "生物科技",
+    "board": "main",
+    "startPriceUnits": 651800,
+    "floatShares": 1965000
+  },
+  {
+    "ticker": "NL1029",
+    "name": "五岭生物",
+    "exchange": "xindalu",
+    "sector": "生物科技",
+    "board": "main",
+    "startPriceUnits": 660400,
+    "floatShares": 109000
+  },
+  {
+    "ticker": "NL1030",
+    "name": "雪松生命",
+    "exchange": "xindalu",
+    "sector": "生物科技",
+    "board": "main",
+    "startPriceUnits": 700100,
+    "floatShares": 1581000
+  },
+  {
+    "ticker": "NL1031",
+    "name": "东林生命",
+    "exchange": "xindalu",
+    "sector": "生物科技",
+    "board": "main",
+    "startPriceUnits": 785000,
+    "floatShares": 805000
+  },
+  {
+    "ticker": "NL1032",
+    "name": "西岭基因",
+    "exchange": "xindalu",
+    "sector": "生物科技",
+    "board": "main",
+    "startPriceUnits": 231400,
+    "floatShares": 690000
+  },
+  {
+    "ticker": "NL1033",
+    "name": "外滩生命",
+    "exchange": "xindalu",
+    "sector": "生物科技",
+    "board": "main",
+    "startPriceUnits": 366400,
+    "floatShares": 156000
+  },
+  {
+    "ticker": "NL1034",
+    "name": "红枫生物",
+    "exchange": "xindalu",
+    "sector": "生物科技",
+    "board": "main",
+    "startPriceUnits": 630900,
+    "floatShares": 250000
+  },
+  {
+    "ticker": "NL1035",
+    "name": "青杉器械",
+    "exchange": "xindalu",
+    "sector": "医疗器械",
+    "board": "main",
+    "startPriceUnits": 181600,
+    "floatShares": 1028000
+  },
+  {
+    "ticker": "NL1036",
+    "name": "三湖医械",
+    "exchange": "xindalu",
+    "sector": "医疗器械",
+    "board": "main",
+    "startPriceUnits": 445600,
+    "floatShares": 922000
+  },
+  {
+    "ticker": "NL1037",
+    "name": "金麦医械",
+    "exchange": "xindalu",
+    "sector": "医疗器械",
+    "board": "main",
+    "startPriceUnits": 95100,
+    "floatShares": 1788000
+  },
+  {
+    "ticker": "NL1038",
+    "name": "谷仓医械",
+    "exchange": "xindalu",
+    "sector": "医疗器械",
+    "board": "main",
+    "startPriceUnits": 754600,
+    "floatShares": 1403000
+  },
+  {
+    "ticker": "NL1039",
+    "name": "岩城医械",
+    "exchange": "xindalu",
+    "sector": "医疗器械",
+    "board": "main",
+    "startPriceUnits": 736800,
+    "floatShares": 1581000
+  },
+  {
+    "ticker": "NL1040",
+    "name": "晨星医疗",
+    "exchange": "xindalu",
+    "sector": "医疗器械",
+    "board": "main",
+    "startPriceUnits": 534400,
+    "floatShares": 280000
+  },
+  {
+    "ticker": "NL1041",
+    "name": "九原医疗",
+    "exchange": "xindalu",
+    "sector": "医疗器械",
+    "board": "main",
+    "startPriceUnits": 134900,
+    "floatShares": 1215000
+  },
+  {
+    "ticker": "NL1042",
+    "name": "青杉农商行",
+    "exchange": "xindalu",
+    "sector": "银行",
+    "board": "main",
+    "startPriceUnits": 605200,
+    "floatShares": 779000
+  },
+  {
+    "ticker": "NL1043",
+    "name": "蓝岭农商行",
+    "exchange": "xindalu",
+    "sector": "银行",
+    "board": "main",
+    "startPriceUnits": 228800,
+    "floatShares": 1477000
+  },
+  {
+    "ticker": "NL1044",
+    "name": "晨星农商行",
+    "exchange": "xindalu",
+    "sector": "银行",
+    "board": "main",
+    "startPriceUnits": 298300,
+    "floatShares": 925000
+  },
+  {
+    "ticker": "NL1045",
+    "name": "内河农商行",
+    "exchange": "xindalu",
+    "sector": "银行",
+    "board": "main",
+    "startPriceUnits": 220700,
+    "floatShares": 532000
+  },
+  {
+    "ticker": "NL1046",
+    "name": "岩城城商行",
+    "exchange": "xindalu",
+    "sector": "银行",
+    "board": "main",
+    "startPriceUnits": 727000,
+    "floatShares": 1437000
+  },
+  {
+    "ticker": "NL1047",
+    "name": "外滩城商行",
+    "exchange": "xindalu",
+    "sector": "银行",
+    "board": "main",
+    "startPriceUnits": 795100,
+    "floatShares": 1692000
+  },
+  {
+    "ticker": "NL1048",
+    "name": "六湾城商行",
+    "exchange": "xindalu",
+    "sector": "银行",
+    "board": "main",
+    "startPriceUnits": 429100,
+    "floatShares": 1931000
+  },
+  {
+    "ticker": "NL1049",
+    "name": "青杉人寿",
+    "exchange": "xindalu",
+    "sector": "保险",
+    "board": "main",
+    "startPriceUnits": 777300,
+    "floatShares": 230000
+  },
+  {
+    "ticker": "NL1050",
+    "name": "金麦保险",
+    "exchange": "xindalu",
+    "sector": "保险",
+    "board": "main",
+    "startPriceUnits": 225100,
+    "floatShares": 554000
+  },
+  {
+    "ticker": "NL1051",
+    "name": "六湾保险",
+    "exchange": "xindalu",
+    "sector": "保险",
+    "board": "main",
+    "startPriceUnits": 208400,
+    "floatShares": 820000
+  },
+  {
+    "ticker": "NL1052",
+    "name": "红枫保险",
+    "exchange": "xindalu",
+    "sector": "保险",
+    "board": "main",
+    "startPriceUnits": 574300,
+    "floatShares": 1882000
+  },
+  {
+    "ticker": "NL1053",
+    "name": "银湾保险",
+    "exchange": "xindalu",
+    "sector": "保险",
+    "board": "main",
+    "startPriceUnits": 153000,
+    "floatShares": 441000
+  },
+  {
+    "ticker": "NL1054",
+    "name": "麦田保险",
+    "exchange": "xindalu",
+    "sector": "保险",
+    "board": "main",
+    "startPriceUnits": 627600,
+    "floatShares": 1763000
+  },
+  {
+    "ticker": "NL1055",
+    "name": "橡林保险",
+    "exchange": "xindalu",
+    "sector": "保险",
+    "board": "main",
+    "startPriceUnits": 418000,
+    "floatShares": 441000
+  },
+  {
+    "ticker": "NL1056",
+    "name": "西岭商贸",
+    "exchange": "xindalu",
+    "sector": "商贸零售",
+    "board": "main",
+    "startPriceUnits": 34800,
+    "floatShares": 836000
+  },
+  {
+    "ticker": "NL1057",
+    "name": "湖区零售",
+    "exchange": "xindalu",
+    "sector": "商贸零售",
+    "board": "main",
+    "startPriceUnits": 245800,
+    "floatShares": 1945000
+  },
+  {
+    "ticker": "NL1058",
+    "name": "青杉商贸",
+    "exchange": "xindalu",
+    "sector": "商贸零售",
+    "board": "main",
+    "startPriceUnits": 332500,
+    "floatShares": 1943000
+  },
+  {
+    "ticker": "NL1059",
+    "name": "岩城百货",
+    "exchange": "xindalu",
+    "sector": "商贸零售",
+    "board": "main",
+    "startPriceUnits": 358200,
+    "floatShares": 877000
+  },
+  {
+    "ticker": "NL1060",
+    "name": "晨星商贸",
+    "exchange": "xindalu",
+    "sector": "商贸零售",
+    "board": "main",
+    "startPriceUnits": 169800,
+    "floatShares": 1662000
+  },
+  {
+    "ticker": "NL1061",
+    "name": "七星零售",
+    "exchange": "xindalu",
+    "sector": "商贸零售",
+    "board": "main",
+    "startPriceUnits": 398200,
+    "floatShares": 1393000
+  },
+  {
+    "ticker": "NL1062",
+    "name": "枫湾餐饮",
+    "exchange": "xindalu",
+    "sector": "餐饮",
+    "board": "main",
+    "startPriceUnits": 662700,
+    "floatShares": 586000
+  },
+  {
+    "ticker": "NL1063",
+    "name": "八里餐饮",
+    "exchange": "xindalu",
+    "sector": "餐饮",
+    "board": "main",
+    "startPriceUnits": 751400,
+    "floatShares": 795000
+  },
+  {
+    "ticker": "NL1064",
+    "name": "红枫餐饮",
+    "exchange": "xindalu",
+    "sector": "餐饮",
+    "board": "main",
+    "startPriceUnits": 201700,
+    "floatShares": 1342000
+  },
+  {
+    "ticker": "NL1065",
+    "name": "八里食品",
+    "exchange": "xindalu",
+    "sector": "餐饮",
+    "board": "main",
+    "startPriceUnits": 345800,
+    "floatShares": 1257000
+  },
+  {
+    "ticker": "NL1066",
+    "name": "晨星餐厅",
+    "exchange": "xindalu",
+    "sector": "餐饮",
+    "board": "main",
+    "startPriceUnits": 529100,
+    "floatShares": 1090000
+  },
+  {
+    "ticker": "NL1067",
+    "name": "橡林食品",
+    "exchange": "xindalu",
+    "sector": "餐饮",
+    "board": "main",
+    "startPriceUnits": 687100,
+    "floatShares": 768000
+  },
+  {
+    "ticker": "NL1068",
+    "name": "高地餐厅",
+    "exchange": "xindalu",
+    "sector": "餐饮",
+    "board": "main",
+    "startPriceUnits": 457100,
+    "floatShares": 1146000
+  },
+  {
+    "ticker": "NL1069",
+    "name": "蓝岭汽车",
+    "exchange": "xindalu",
+    "sector": "汽车",
+    "board": "main",
+    "startPriceUnits": 120100,
+    "floatShares": 256000
+  },
+  {
+    "ticker": "NL1070",
+    "name": "双河汽车",
+    "exchange": "xindalu",
+    "sector": "汽车",
+    "board": "main",
+    "startPriceUnits": 405300,
+    "floatShares": 948000
+  },
+  {
+    "ticker": "NL1071",
+    "name": "九原汽配",
+    "exchange": "xindalu",
+    "sector": "汽车",
+    "board": "main",
+    "startPriceUnits": 548700,
+    "floatShares": 297000
+  },
+  {
+    "ticker": "NL1072",
+    "name": "岩城汽车",
+    "exchange": "xindalu",
+    "sector": "汽车",
+    "board": "main",
+    "startPriceUnits": 403200,
+    "floatShares": 1638000
+  },
+  {
+    "ticker": "NL1073",
+    "name": "橡林汽车",
+    "exchange": "xindalu",
+    "sector": "汽车",
+    "board": "main",
+    "startPriceUnits": 752900,
+    "floatShares": 668000
+  },
+  {
+    "ticker": "NL1074",
+    "name": "麦田汽车",
+    "exchange": "xindalu",
+    "sector": "汽车",
+    "board": "main",
+    "startPriceUnits": 784500,
+    "floatShares": 715000
+  },
+  {
+    "ticker": "NL1075",
+    "name": "长岛汽车",
+    "exchange": "xindalu",
+    "sector": "汽车",
+    "board": "main",
+    "startPriceUnits": 288900,
+    "floatShares": 1713000
+  },
+  {
+    "ticker": "NL1076",
+    "name": "西岭航天",
+    "exchange": "xindalu",
+    "sector": "航空航天",
+    "board": "main",
+    "startPriceUnits": 175200,
+    "floatShares": 253000
+  },
+  {
+    "ticker": "NL1077",
+    "name": "高地宇航",
+    "exchange": "xindalu",
+    "sector": "航空航天",
+    "board": "main",
+    "startPriceUnits": 339600,
+    "floatShares": 1479000
+  },
+  {
+    "ticker": "NL1078",
+    "name": "北风宇航",
+    "exchange": "xindalu",
+    "sector": "航空航天",
+    "board": "main",
+    "startPriceUnits": 356800,
+    "floatShares": 1994000
+  },
+  {
+    "ticker": "NL1079",
+    "name": "白桦宇航",
+    "exchange": "xindalu",
+    "sector": "航空航天",
+    "board": "main",
+    "startPriceUnits": 24000,
+    "floatShares": 1071000
+  },
+  {
+    "ticker": "NL1080",
+    "name": "西洲航空",
+    "exchange": "xindalu",
+    "sector": "航空航天",
+    "board": "main",
+    "startPriceUnits": 422600,
+    "floatShares": 1630000
+  },
+  {
+    "ticker": "NL1081",
+    "name": "四风航空",
+    "exchange": "xindalu",
+    "sector": "航空航天",
+    "board": "main",
+    "startPriceUnits": 153000,
+    "floatShares": 1669000
+  },
+  {
+    "ticker": "NL1082",
+    "name": "外滩航空",
+    "exchange": "xindalu",
+    "sector": "航空航天",
+    "board": "main",
+    "startPriceUnits": 509500,
+    "floatShares": 1179000
+  },
+  {
+    "ticker": "NL1083",
+    "name": "青杉油气",
+    "exchange": "xindalu",
+    "sector": "油气",
+    "board": "main",
+    "startPriceUnits": 169200,
+    "floatShares": 1786000
+  },
+  {
+    "ticker": "NL1084",
+    "name": "枫湾石油",
+    "exchange": "xindalu",
+    "sector": "油气",
+    "board": "main",
+    "startPriceUnits": 563800,
+    "floatShares": 1559000
+  },
+  {
+    "ticker": "NL1085",
+    "name": "高地石油",
+    "exchange": "xindalu",
+    "sector": "油气",
+    "board": "main",
+    "startPriceUnits": 245200,
+    "floatShares": 1831000
+  },
+  {
+    "ticker": "NL1086",
+    "name": "六湾能源",
+    "exchange": "xindalu",
+    "sector": "油气",
+    "board": "main",
+    "startPriceUnits": 404200,
+    "floatShares": 1418000
+  },
+  {
+    "ticker": "NL1087",
+    "name": "暮云能源",
+    "exchange": "xindalu",
+    "sector": "油气",
+    "board": "main",
+    "startPriceUnits": 598200,
+    "floatShares": 723000
+  },
+  {
+    "ticker": "NL1088",
+    "name": "灯塔石油",
+    "exchange": "xindalu",
+    "sector": "油气",
+    "board": "main",
+    "startPriceUnits": 401800,
+    "floatShares": 1569000
+  },
+  {
+    "ticker": "NL1089",
+    "name": "暮云油气",
+    "exchange": "xindalu",
+    "sector": "油气",
+    "board": "main",
+    "startPriceUnits": 637000,
+    "floatShares": 1431000
+  },
+  {
+    "ticker": "NL1090",
+    "name": "蓝岭传媒",
+    "exchange": "xindalu",
+    "sector": "传媒",
+    "board": "main",
+    "startPriceUnits": 682600,
+    "floatShares": 569000
+  },
+  {
+    "ticker": "NL1091",
+    "name": "红枫影业",
+    "exchange": "xindalu",
+    "sector": "传媒",
+    "board": "main",
+    "startPriceUnits": 795300,
+    "floatShares": 1679000
+  },
+  {
+    "ticker": "NL1092",
+    "name": "远山文化",
+    "exchange": "xindalu",
+    "sector": "传媒",
+    "board": "main",
+    "startPriceUnits": 158800,
+    "floatShares": 1138000
+  },
+  {
+    "ticker": "NL1093",
+    "name": "蓝岭影业",
+    "exchange": "xindalu",
+    "sector": "传媒",
+    "board": "main",
+    "startPriceUnits": 87300,
+    "floatShares": 1499000
+  },
+  {
+    "ticker": "NL1094",
+    "name": "黑松影业",
+    "exchange": "xindalu",
+    "sector": "传媒",
+    "board": "main",
+    "startPriceUnits": 300400,
+    "floatShares": 970000
+  },
+  {
+    "ticker": "NL1095",
+    "name": "八里文化",
+    "exchange": "xindalu",
+    "sector": "传媒",
+    "board": "main",
+    "startPriceUnits": 781700,
+    "floatShares": 953000
+  },
+  {
+    "ticker": "NL1096",
+    "name": "高地文化",
+    "exchange": "xindalu",
+    "sector": "传媒",
+    "board": "main",
+    "startPriceUnits": 769100,
+    "floatShares": 1389000
+  },
+  {
+    "ticker": "NL1097",
+    "name": "蓝岭信托",
+    "exchange": "xindalu",
+    "sector": "房地产信托",
+    "board": "main",
+    "startPriceUnits": 669900,
+    "floatShares": 631000
+  },
+  {
+    "ticker": "NL1098",
+    "name": "新田地产基金",
+    "exchange": "xindalu",
+    "sector": "房地产信托",
+    "board": "main",
+    "startPriceUnits": 390800,
+    "floatShares": 187000
+  },
+  {
+    "ticker": "NL1099",
+    "name": "白桦地产基金",
+    "exchange": "xindalu",
+    "sector": "房地产信托",
+    "board": "main",
+    "startPriceUnits": 171400,
+    "floatShares": 1595000
+  },
+  {
+    "ticker": "NL1100",
+    "name": "五岭物业",
+    "exchange": "xindalu",
+    "sector": "房地产信托",
+    "board": "main",
+    "startPriceUnits": 757300,
+    "floatShares": 1441000
+  },
+  {
+    "ticker": "NL1101",
+    "name": "九原信托",
+    "exchange": "xindalu",
+    "sector": "房地产信托",
+    "board": "main",
+    "startPriceUnits": 734000,
+    "floatShares": 962000
+  },
+  {
+    "ticker": "NL1102",
+    "name": "矿脉物业",
+    "exchange": "xindalu",
+    "sector": "房地产信托",
+    "board": "main",
+    "startPriceUnits": 328300,
+    "floatShares": 524000
+  },
+  {
+    "ticker": "NL1103",
+    "name": "晨星地产基金",
+    "exchange": "xindalu",
+    "sector": "房地产信托",
+    "board": "main",
+    "startPriceUnits": 552200,
+    "floatShares": 1745000
+  },
+  {
+    "ticker": "NL1104",
+    "name": "谷仓集团",
+    "exchange": "xindalu",
+    "sector": "工业制造",
+    "board": "main",
+    "startPriceUnits": 357800,
+    "floatShares": 540000
+  },
+  {
+    "ticker": "NL1105",
+    "name": "四风集团",
+    "exchange": "xindalu",
+    "sector": "工业制造",
+    "board": "main",
+    "startPriceUnits": 59800,
+    "floatShares": 1972000
+  },
+  {
+    "ticker": "NL1106",
+    "name": "金麦集团",
+    "exchange": "xindalu",
+    "sector": "工业制造",
+    "board": "main",
+    "startPriceUnits": 392500,
+    "floatShares": 231000
+  },
+  {
+    "ticker": "NL1107",
+    "name": "外滩集团",
+    "exchange": "xindalu",
+    "sector": "工业制造",
+    "board": "main",
+    "startPriceUnits": 613300,
+    "floatShares": 1503000
+  },
+  {
+    "ticker": "NL1108",
+    "name": "金麦制造",
+    "exchange": "xindalu",
+    "sector": "工业制造",
+    "board": "main",
+    "startPriceUnits": 674400,
+    "floatShares": 1840000
+  },
+  {
+    "ticker": "NL1109",
+    "name": "暮云集团",
+    "exchange": "xindalu",
+    "sector": "工业制造",
+    "board": "main",
+    "startPriceUnits": 141500,
+    "floatShares": 1961000
+  },
+  {
+    "ticker": "NL1110",
+    "name": "谷仓工业",
+    "exchange": "xindalu",
+    "sector": "工业制造",
+    "board": "main",
+    "startPriceUnits": 356300,
+    "floatShares": 1288000
+  },
+  {
+    "ticker": "XJ1001",
+    "name": "舟港银行",
+    "exchange": "xiangjiang",
+    "sector": "银行",
+    "board": "main",
+    "startPriceUnits": 571000,
+    "floatShares": 1125000
+  },
+  {
+    "ticker": "XJ1002",
+    "name": "循港银行",
+    "exchange": "xiangjiang",
+    "sector": "银行",
+    "board": "main",
+    "startPriceUnits": 534600,
+    "floatShares": 879000
+  },
+  {
+    "ticker": "XJ1003",
+    "name": "听港银行",
+    "exchange": "xiangjiang",
+    "sector": "银行",
+    "board": "main",
+    "startPriceUnits": 97300,
+    "floatShares": 655000
+  },
+  {
+    "ticker": "XJ1004",
+    "name": "疏港城商行",
+    "exchange": "xiangjiang",
+    "sector": "银行",
+    "board": "main",
+    "startPriceUnits": 547700,
+    "floatShares": 516000
+  },
+  {
+    "ticker": "XJ1005",
+    "name": "清港农商行",
+    "exchange": "xiangjiang",
+    "sector": "银行",
+    "board": "main",
+    "startPriceUnits": 659800,
+    "floatShares": 766000
+  },
+  {
+    "ticker": "XJ1006",
+    "name": "枝港农商行",
+    "exchange": "xiangjiang",
+    "sector": "银行",
+    "board": "main",
+    "startPriceUnits": 339000,
+    "floatShares": 920000
+  },
+  {
+    "ticker": "XJ1007",
+    "name": "听港财险",
+    "exchange": "xiangjiang",
+    "sector": "保险",
+    "board": "main",
+    "startPriceUnits": 320100,
+    "floatShares": 1619000
+  },
+  {
+    "ticker": "XJ1008",
+    "name": "拾港保险",
+    "exchange": "xiangjiang",
+    "sector": "保险",
+    "board": "main",
+    "startPriceUnits": 495700,
+    "floatShares": 776000
+  },
+  {
+    "ticker": "XJ1009",
+    "name": "兰港保险",
+    "exchange": "xiangjiang",
+    "sector": "保险",
+    "board": "main",
+    "startPriceUnits": 331900,
+    "floatShares": 1543000
+  },
+  {
+    "ticker": "XJ1010",
+    "name": "白港财险",
+    "exchange": "xiangjiang",
+    "sector": "保险",
+    "board": "main",
+    "startPriceUnits": 506400,
+    "floatShares": 1555000
+  },
+  {
+    "ticker": "XJ1011",
+    "name": "归港保险",
+    "exchange": "xiangjiang",
+    "sector": "保险",
+    "board": "main",
+    "startPriceUnits": 287100,
+    "floatShares": 172000
+  },
+  {
+    "ticker": "XJ1012",
+    "name": "知港保险",
+    "exchange": "xiangjiang",
+    "sector": "保险",
+    "board": "main",
+    "startPriceUnits": 323300,
+    "floatShares": 1244000
+  },
+  {
+    "ticker": "XJ1013",
+    "name": "风港地产",
+    "exchange": "xiangjiang",
+    "sector": "房地产",
+    "board": "main",
+    "startPriceUnits": 349400,
+    "floatShares": 909000
+  },
+  {
+    "ticker": "XJ1014",
+    "name": "平港地产",
+    "exchange": "xiangjiang",
+    "sector": "房地产",
+    "board": "main",
+    "startPriceUnits": 371500,
+    "floatShares": 1880000
+  },
+  {
+    "ticker": "XJ1015",
+    "name": "露港地产",
+    "exchange": "xiangjiang",
+    "sector": "房地产",
+    "board": "main",
+    "startPriceUnits": 340300,
+    "floatShares": 713000
+  },
+  {
+    "ticker": "XJ1016",
+    "name": "嘉港置业",
+    "exchange": "xiangjiang",
+    "sector": "房地产",
+    "board": "main",
+    "startPriceUnits": 681500,
+    "floatShares": 1098000
+  },
+  {
+    "ticker": "XJ1017",
+    "name": "星港发展",
+    "exchange": "xiangjiang",
+    "sector": "房地产",
+    "board": "main",
+    "startPriceUnits": 365200,
+    "floatShares": 1783000
+  },
+  {
+    "ticker": "XJ1018",
+    "name": "澜湾公用",
+    "exchange": "xiangjiang",
+    "sector": "公用事业",
+    "board": "main",
+    "startPriceUnits": 503500,
+    "floatShares": 623000
+  },
+  {
+    "ticker": "XJ1019",
+    "name": "风港燃气",
+    "exchange": "xiangjiang",
+    "sector": "公用事业",
+    "board": "main",
+    "startPriceUnits": 158800,
+    "floatShares": 1013000
+  },
+  {
+    "ticker": "XJ1020",
+    "name": "怀港公用",
+    "exchange": "xiangjiang",
+    "sector": "公用事业",
+    "board": "main",
+    "startPriceUnits": 523600,
+    "floatShares": 1161000
+  },
+  {
+    "ticker": "XJ1021",
+    "name": "鸟港公用",
+    "exchange": "xiangjiang",
+    "sector": "公用事业",
+    "board": "main",
+    "startPriceUnits": 571500,
+    "floatShares": 706000
+  },
+  {
+    "ticker": "XJ1022",
+    "name": "知港燃气",
+    "exchange": "xiangjiang",
+    "sector": "公用事业",
+    "board": "main",
+    "startPriceUnits": 179000,
+    "floatShares": 1507000
+  },
+  {
+    "ticker": "XJ1023",
+    "name": "兰港公用",
+    "exchange": "xiangjiang",
+    "sector": "公用事业",
+    "board": "main",
+    "startPriceUnits": 408900,
+    "floatShares": 1794000
+  },
+  {
+    "ticker": "XJ1024",
+    "name": "舟港航运",
+    "exchange": "xiangjiang",
+    "sector": "交通运输",
+    "board": "main",
+    "startPriceUnits": 493000,
+    "floatShares": 522000
+  },
+  {
+    "ticker": "XJ1025",
+    "name": "澜湾物流",
+    "exchange": "xiangjiang",
+    "sector": "交通运输",
+    "board": "main",
+    "startPriceUnits": 116100,
+    "floatShares": 107000
+  },
+  {
+    "ticker": "XJ1026",
+    "name": "未港航运",
+    "exchange": "xiangjiang",
+    "sector": "交通运输",
+    "board": "main",
+    "startPriceUnits": 401300,
+    "floatShares": 1792000
+  },
+  {
+    "ticker": "XJ1027",
+    "name": "露港物流",
+    "exchange": "xiangjiang",
+    "sector": "交通运输",
+    "board": "main",
+    "startPriceUnits": 448700,
+    "floatShares": 1021000
+  },
+  {
+    "ticker": "XJ1028",
+    "name": "照港物流",
+    "exchange": "xiangjiang",
+    "sector": "交通运输",
+    "board": "main",
+    "startPriceUnits": 470400,
+    "floatShares": 194000
+  },
+  {
+    "ticker": "XJ1029",
+    "name": "远港互联",
+    "exchange": "xiangjiang",
+    "sector": "互联网",
+    "board": "main",
+    "startPriceUnits": 787700,
+    "floatShares": 100000
+  },
+  {
+    "ticker": "XJ1030",
+    "name": "月港网络",
+    "exchange": "xiangjiang",
+    "sector": "互联网",
+    "board": "main",
+    "startPriceUnits": 428700,
+    "floatShares": 1622000
+  },
+  {
+    "ticker": "XJ1031",
+    "name": "雨港在线",
+    "exchange": "xiangjiang",
+    "sector": "互联网",
+    "board": "main",
+    "startPriceUnits": 589300,
+    "floatShares": 1716000
+  },
+  {
+    "ticker": "XJ1032",
+    "name": "观港互联",
+    "exchange": "xiangjiang",
+    "sector": "互联网",
+    "board": "main",
+    "startPriceUnits": 288600,
+    "floatShares": 383000
+  },
+  {
+    "ticker": "XJ1033",
+    "name": "云港互联",
+    "exchange": "xiangjiang",
+    "sector": "互联网",
+    "board": "main",
+    "startPriceUnits": 717100,
+    "floatShares": 1003000
+  },
+  {
+    "ticker": "XJ1034",
+    "name": "梧港互联",
+    "exchange": "xiangjiang",
+    "sector": "互联网",
+    "board": "main",
+    "startPriceUnits": 135100,
+    "floatShares": 1362000
+  },
+  {
+    "ticker": "XJ1035",
+    "name": "听港智能",
+    "exchange": "xiangjiang",
+    "sector": "消费电子",
+    "board": "main",
+    "startPriceUnits": 146400,
+    "floatShares": 1116000
+  },
+  {
+    "ticker": "XJ1036",
+    "name": "知港科技",
+    "exchange": "xiangjiang",
+    "sector": "消费电子",
+    "board": "main",
+    "startPriceUnits": 284200,
+    "floatShares": 604000
+  },
+  {
+    "ticker": "XJ1037",
+    "name": "望港智能",
+    "exchange": "xiangjiang",
+    "sector": "消费电子",
+    "board": "main",
+    "startPriceUnits": 713300,
+    "floatShares": 682000
+  },
+  {
+    "ticker": "XJ1038",
+    "name": "梧港电子",
+    "exchange": "xiangjiang",
+    "sector": "消费电子",
+    "board": "main",
+    "startPriceUnits": 59500,
+    "floatShares": 342000
+  },
+  {
+    "ticker": "XJ1039",
+    "name": "水港电子",
+    "exchange": "xiangjiang",
+    "sector": "消费电子",
+    "board": "main",
+    "startPriceUnits": 268600,
+    "floatShares": 1658000
+  },
+  {
+    "ticker": "XJ1040",
+    "name": "枝港智能",
+    "exchange": "xiangjiang",
+    "sector": "消费电子",
+    "board": "main",
+    "startPriceUnits": 463600,
+    "floatShares": 111000
+  },
+  {
+    "ticker": "XJ1041",
+    "name": "澜湾食品",
+    "exchange": "xiangjiang",
+    "sector": "食品饮料",
+    "board": "main",
+    "startPriceUnits": 301400,
+    "floatShares": 443000
+  },
+  {
+    "ticker": "XJ1042",
+    "name": "远港乳业",
+    "exchange": "xiangjiang",
+    "sector": "食品饮料",
+    "board": "main",
+    "startPriceUnits": 381000,
+    "floatShares": 384000
+  },
+  {
+    "ticker": "XJ1043",
+    "name": "未港食品",
+    "exchange": "xiangjiang",
+    "sector": "食品饮料",
+    "board": "main",
+    "startPriceUnits": 22300,
+    "floatShares": 1301000
+  },
+  {
+    "ticker": "XJ1044",
+    "name": "鸟港食品",
+    "exchange": "xiangjiang",
+    "sector": "食品饮料",
+    "board": "main",
+    "startPriceUnits": 123900,
+    "floatShares": 1120000
+  },
+  {
+    "ticker": "XJ1045",
+    "name": "枝港酒业",
+    "exchange": "xiangjiang",
+    "sector": "食品饮料",
+    "board": "main",
+    "startPriceUnits": 476900,
+    "floatShares": 1491000
+  },
+  {
+    "ticker": "XJ1046",
+    "name": "风港酒业",
+    "exchange": "xiangjiang",
+    "sector": "食品饮料",
+    "board": "main",
+    "startPriceUnits": 730700,
+    "floatShares": 1933000
+  },
+  {
+    "ticker": "XJ1047",
+    "name": "远港度假",
+    "exchange": "xiangjiang",
+    "sector": "博彩酒店",
+    "board": "main",
+    "startPriceUnits": 320600,
+    "floatShares": 1767000
+  },
+  {
+    "ticker": "XJ1048",
+    "name": "平港娱乐",
+    "exchange": "xiangjiang",
+    "sector": "博彩酒店",
+    "board": "main",
+    "startPriceUnits": 518400,
+    "floatShares": 759000
+  },
+  {
+    "ticker": "XJ1049",
+    "name": "听港酒店",
+    "exchange": "xiangjiang",
+    "sector": "博彩酒店",
+    "board": "main",
+    "startPriceUnits": 385700,
+    "floatShares": 312000
+  },
+  {
+    "ticker": "XJ1050",
+    "name": "露港酒店",
+    "exchange": "xiangjiang",
+    "sector": "博彩酒店",
+    "board": "main",
+    "startPriceUnits": 35100,
+    "floatShares": 1367000
+  },
+  {
+    "ticker": "XJ1051",
+    "name": "兰港娱乐",
+    "exchange": "xiangjiang",
+    "sector": "博彩酒店",
+    "board": "main",
+    "startPriceUnits": 550300,
+    "floatShares": 121000
+  },
+  {
+    "ticker": "XJ1052",
+    "name": "远港娱乐",
+    "exchange": "xiangjiang",
+    "sector": "博彩酒店",
+    "board": "main",
+    "startPriceUnits": 264800,
+    "floatShares": 554000
+  },
+  {
+    "ticker": "XJ1053",
+    "name": "影港生物",
+    "exchange": "xiangjiang",
+    "sector": "医药生物",
+    "board": "main",
+    "startPriceUnits": 140400,
+    "floatShares": 980000
+  },
+  {
+    "ticker": "XJ1054",
+    "name": "风港医药",
+    "exchange": "xiangjiang",
+    "sector": "医药生物",
+    "board": "main",
+    "startPriceUnits": 245600,
+    "floatShares": 1471000
+  },
+  {
+    "ticker": "XJ1055",
+    "name": "潮港制药",
+    "exchange": "xiangjiang",
+    "sector": "医药生物",
+    "board": "main",
+    "startPriceUnits": 611600,
+    "floatShares": 1334000
+  },
+  {
+    "ticker": "XJ1056",
+    "name": "青港医药",
+    "exchange": "xiangjiang",
+    "sector": "医药生物",
+    "board": "main",
+    "startPriceUnits": 326600,
+    "floatShares": 1139000
+  },
+  {
+    "ticker": "XJ1057",
+    "name": "致港生物",
+    "exchange": "xiangjiang",
+    "sector": "医药生物",
+    "board": "main",
+    "startPriceUnits": 354200,
+    "floatShares": 1584000
+  },
+  {
+    "ticker": "XJ1058",
+    "name": "澜湾生物",
+    "exchange": "xiangjiang",
+    "sector": "医药生物",
+    "board": "main",
+    "startPriceUnits": 758000,
+    "floatShares": 954000
+  },
+  {
+    "ticker": "XJ1059",
+    "name": "知港汽车",
+    "exchange": "xiangjiang",
+    "sector": "汽车",
+    "board": "main",
+    "startPriceUnits": 134200,
+    "floatShares": 1872000
+  },
+  {
+    "ticker": "XJ1060",
+    "name": "远港动力",
+    "exchange": "xiangjiang",
+    "sector": "汽车",
+    "board": "main",
+    "startPriceUnits": 76600,
+    "floatShares": 103000
+  },
+  {
+    "ticker": "XJ1061",
+    "name": "观港汽配",
+    "exchange": "xiangjiang",
+    "sector": "汽车",
+    "board": "main",
+    "startPriceUnits": 251000,
+    "floatShares": 1852000
+  },
+  {
+    "ticker": "XJ1062",
+    "name": "松港动力",
+    "exchange": "xiangjiang",
+    "sector": "汽车",
+    "board": "main",
+    "startPriceUnits": 320000,
+    "floatShares": 733000
+  },
+  {
+    "ticker": "XJ1063",
+    "name": "长港汽车",
+    "exchange": "xiangjiang",
+    "sector": "汽车",
+    "board": "main",
+    "startPriceUnits": 482200,
+    "floatShares": 142000
+  },
+  {
+    "ticker": "XJ1064",
+    "name": "怀港汽车",
+    "exchange": "xiangjiang",
+    "sector": "汽车",
+    "board": "main",
+    "startPriceUnits": 450000,
+    "floatShares": 1502000
+  },
+  {
+    "ticker": "XJ1065",
+    "name": "兰港矿业",
+    "exchange": "xiangjiang",
+    "sector": "有色金属",
+    "board": "main",
+    "startPriceUnits": 223200,
+    "floatShares": 540000
+  },
+  {
+    "ticker": "XJ1066",
+    "name": "梧港矿业",
+    "exchange": "xiangjiang",
+    "sector": "有色金属",
+    "board": "main",
+    "startPriceUnits": 390800,
+    "floatShares": 419000
+  },
+  {
+    "ticker": "XJ1067",
+    "name": "青港矿业",
+    "exchange": "xiangjiang",
+    "sector": "有色金属",
+    "board": "main",
+    "startPriceUnits": 90800,
+    "floatShares": 1586000
+  },
+  {
+    "ticker": "XJ1068",
+    "name": "未港冶炼",
+    "exchange": "xiangjiang",
+    "sector": "有色金属",
+    "board": "main",
+    "startPriceUnits": 80900,
+    "floatShares": 671000
+  },
+  {
+    "ticker": "XJ1069",
+    "name": "清港有色",
+    "exchange": "xiangjiang",
+    "sector": "有色金属",
+    "board": "main",
+    "startPriceUnits": 545100,
+    "floatShares": 295000
+  },
+  {
+    "ticker": "XJ1070",
+    "name": "兰港冶炼",
+    "exchange": "xiangjiang",
+    "sector": "有色金属",
+    "board": "main",
+    "startPriceUnits": 187500,
+    "floatShares": 1379000
+  },
+  {
+    "ticker": "XJ1071",
+    "name": "露港电信",
+    "exchange": "xiangjiang",
+    "sector": "电信",
+    "board": "main",
+    "startPriceUnits": 136800,
+    "floatShares": 816000
+  },
+  {
+    "ticker": "XJ1072",
+    "name": "露港电讯",
+    "exchange": "xiangjiang",
+    "sector": "电信",
+    "board": "main",
+    "startPriceUnits": 637800,
+    "floatShares": 564000
+  },
+  {
+    "ticker": "XJ1073",
+    "name": "未港电信",
+    "exchange": "xiangjiang",
+    "sector": "电信",
+    "board": "main",
+    "startPriceUnits": 35900,
+    "floatShares": 1993000
+  },
+  {
+    "ticker": "XJ1074",
+    "name": "清港电信",
+    "exchange": "xiangjiang",
+    "sector": "电信",
+    "board": "main",
+    "startPriceUnits": 682900,
+    "floatShares": 1889000
+  },
+  {
+    "ticker": "XJ1075",
+    "name": "照港电讯",
+    "exchange": "xiangjiang",
+    "sector": "电信",
+    "board": "main",
+    "startPriceUnits": 605300,
+    "floatShares": 659000
+  },
+  {
+    "ticker": "XJ1076",
+    "name": "舟港通讯",
+    "exchange": "xiangjiang",
+    "sector": "电信",
+    "board": "main",
+    "startPriceUnits": 232700,
+    "floatShares": 1107000
+  },
+  {
+    "ticker": "XJ1077",
+    "name": "晏港商贸",
+    "exchange": "xiangjiang",
+    "sector": "商贸零售",
+    "board": "main",
+    "startPriceUnits": 130100,
+    "floatShares": 1413000
+  },
+  {
+    "ticker": "XJ1078",
+    "name": "松港零售",
+    "exchange": "xiangjiang",
+    "sector": "商贸零售",
+    "board": "main",
+    "startPriceUnits": 654600,
+    "floatShares": 461000
+  },
+  {
+    "ticker": "XJ1079",
+    "name": "嘉港百货",
+    "exchange": "xiangjiang",
+    "sector": "商贸零售",
+    "board": "main",
+    "startPriceUnits": 296900,
+    "floatShares": 1720000
+  },
+  {
+    "ticker": "XJ1080",
+    "name": "舟港商贸",
+    "exchange": "xiangjiang",
+    "sector": "商贸零售",
+    "board": "main",
+    "startPriceUnits": 68900,
+    "floatShares": 1483000
+  },
+  {
+    "ticker": "XJ1081",
+    "name": "致港商贸",
+    "exchange": "xiangjiang",
+    "sector": "商贸零售",
+    "board": "main",
+    "startPriceUnits": 322800,
+    "floatShares": 821000
+  },
+  {
+    "ticker": "XJ1082",
+    "name": "长港商贸",
+    "exchange": "xiangjiang",
+    "sector": "商贸零售",
+    "board": "main",
+    "startPriceUnits": 498900,
+    "floatShares": 460000
+  },
+  {
+    "ticker": "XJ1083",
+    "name": "云港学院",
+    "exchange": "xiangjiang",
+    "sector": "教育",
+    "board": "main",
+    "startPriceUnits": 25200,
+    "floatShares": 1319000
+  },
+  {
+    "ticker": "XJ1084",
+    "name": "长港培训",
+    "exchange": "xiangjiang",
+    "sector": "教育",
+    "board": "main",
+    "startPriceUnits": 32100,
+    "floatShares": 506000
+  },
+  {
+    "ticker": "XJ1085",
+    "name": "鸟港学院",
+    "exchange": "xiangjiang",
+    "sector": "教育",
+    "board": "main",
+    "startPriceUnits": 164900,
+    "floatShares": 1005000
+  },
+  {
+    "ticker": "XJ1086",
+    "name": "听港学院",
+    "exchange": "xiangjiang",
+    "sector": "教育",
+    "board": "main",
+    "startPriceUnits": 445500,
+    "floatShares": 1764000
+  },
+  {
+    "ticker": "XJ1087",
+    "name": "青港教育",
+    "exchange": "xiangjiang",
+    "sector": "教育",
+    "board": "main",
+    "startPriceUnits": 28600,
+    "floatShares": 1535000
+  },
+  {
+    "ticker": "XJ1088",
+    "name": "归港学院",
+    "exchange": "xiangjiang",
+    "sector": "教育",
+    "board": "main",
+    "startPriceUnits": 587800,
+    "floatShares": 224000
+  },
+  {
+    "ticker": "CC003",
+    "name": "渔火链",
+    "exchange": "crypto",
+    "sector": "公链",
+    "board": "coin",
+    "startPriceUnits": 302300,
+    "floatShares": 693000
+  },
+  {
+    "ticker": "CC004",
+    "name": "火种链",
+    "exchange": "crypto",
+    "sector": "公链",
+    "board": "coin",
+    "startPriceUnits": 61600,
+    "floatShares": 2008000
+  },
+  {
+    "ticker": "CC005",
+    "name": "星砂层",
+    "exchange": "crypto",
+    "sector": "二层网络",
+    "board": "coin",
+    "startPriceUnits": 559200,
+    "floatShares": 1223000
+  },
+  {
+    "ticker": "CC006",
+    "name": "银杏层",
+    "exchange": "crypto",
+    "sector": "二层网络",
+    "board": "coin",
+    "startPriceUnits": 735600,
+    "floatShares": 6454000
+  },
+  {
+    "ticker": "CC007",
+    "name": "渔火层",
+    "exchange": "crypto",
+    "sector": "二层网络",
+    "board": "coin",
+    "startPriceUnits": 755600,
+    "floatShares": 3081000
+  },
+  {
+    "ticker": "CC008",
+    "name": "浅层协议",
+    "exchange": "crypto",
+    "sector": "去中心化金融",
+    "board": "coin",
+    "startPriceUnits": 266400,
+    "floatShares": 1469000
+  },
+  {
+    "ticker": "CC009",
+    "name": "潮汐协议",
+    "exchange": "crypto",
+    "sector": "去中心化金融",
+    "board": "coin",
+    "startPriceUnits": 565500,
+    "floatShares": 6988000
+  },
+  {
+    "ticker": "CC010",
+    "name": "白盒协议",
+    "exchange": "crypto",
+    "sector": "去中心化金融",
+    "board": "coin",
+    "startPriceUnits": 541100,
+    "floatShares": 5127000
+  },
+  {
+    "ticker": "CC011",
+    "name": "风铃稳定币",
+    "exchange": "crypto",
+    "sector": "稳定币",
+    "board": "coin",
+    "startPriceUnits": 418900,
+    "floatShares": 7475000
+  },
+  {
+    "ticker": "CC012",
+    "name": "晨钟稳定币",
+    "exchange": "crypto",
+    "sector": "稳定币",
+    "board": "coin",
+    "startPriceUnits": 884100,
+    "floatShares": 5071000
+  },
+  {
+    "ticker": "CC013",
+    "name": "雷鸣稳定币",
+    "exchange": "crypto",
+    "sector": "稳定币",
+    "board": "coin",
+    "startPriceUnits": 253500,
+    "floatShares": 5696000
+  },
+  {
+    "ticker": "CC014",
+    "name": "灰鸽平台币",
+    "exchange": "crypto",
+    "sector": "平台币",
+    "board": "coin",
+    "startPriceUnits": 367900,
+    "floatShares": 3310000
+  },
+  {
+    "ticker": "CC015",
+    "name": "海螺平台币",
+    "exchange": "crypto",
+    "sector": "平台币",
+    "board": "coin",
+    "startPriceUnits": 57600,
+    "floatShares": 652000
+  },
+  {
+    "ticker": "CC016",
+    "name": "苔原平台币",
+    "exchange": "crypto",
+    "sector": "平台币",
+    "board": "coin",
+    "startPriceUnits": 240300,
+    "floatShares": 2113000
+  },
+  {
+    "ticker": "CC017",
+    "name": "灰鸽预言机",
+    "exchange": "crypto",
+    "sector": "预言机",
+    "board": "coin",
+    "startPriceUnits": 193700,
+    "floatShares": 7955000
+  },
+  {
+    "ticker": "CC018",
+    "name": "孤帆预言机",
+    "exchange": "crypto",
+    "sector": "预言机",
+    "board": "coin",
+    "startPriceUnits": 209900,
+    "floatShares": 1476000
+  },
+  {
+    "ticker": "CC019",
+    "name": "墨点预言机",
+    "exchange": "crypto",
+    "sector": "预言机",
+    "board": "coin",
+    "startPriceUnits": 356300,
+    "floatShares": 7209000
+  },
+  {
+    "ticker": "CC020",
+    "name": "锚点桥",
+    "exchange": "crypto",
+    "sector": "跨链桥",
+    "board": "coin",
+    "startPriceUnits": 741600,
+    "floatShares": 4650000
+  },
+  {
+    "ticker": "CC021",
+    "name": "麦穗桥",
+    "exchange": "crypto",
+    "sector": "跨链桥",
+    "board": "coin",
+    "startPriceUnits": 641300,
+    "floatShares": 1240000
+  },
+  {
+    "ticker": "CC022",
+    "name": "白盒桥",
+    "exchange": "crypto",
+    "sector": "跨链桥",
+    "board": "coin",
+    "startPriceUnits": 6700,
+    "floatShares": 4919000
+  },
+  {
+    "ticker": "CC023",
+    "name": "苔原存储币",
+    "exchange": "crypto",
+    "sector": "存储",
+    "board": "coin",
+    "startPriceUnits": 863100,
+    "floatShares": 2113000
+  },
+  {
+    "ticker": "CC024",
+    "name": "暮鼓存储币",
+    "exchange": "crypto",
+    "sector": "存储",
+    "board": "coin",
+    "startPriceUnits": 827500,
+    "floatShares": 762000
+  },
+  {
+    "ticker": "CC025",
+    "name": "谷壳存储币",
+    "exchange": "crypto",
+    "sector": "存储",
+    "board": "coin",
+    "startPriceUnits": 656000,
+    "floatShares": 2497000
+  },
+  {
+    "ticker": "CC026",
+    "name": "渔火隐私币",
+    "exchange": "crypto",
+    "sector": "隐私币",
+    "board": "coin",
+    "startPriceUnits": 831700,
+    "floatShares": 3043000
+  },
+  {
+    "ticker": "CC027",
+    "name": "回声隐私币",
+    "exchange": "crypto",
+    "sector": "隐私币",
+    "board": "coin",
+    "startPriceUnits": 111700,
+    "floatShares": 7878000
+  },
+  {
+    "ticker": "CC028",
+    "name": "风铃隐私币",
+    "exchange": "crypto",
+    "sector": "隐私币",
+    "board": "coin",
+    "startPriceUnits": 355700,
+    "floatShares": 3587000
+  },
+  {
+    "ticker": "CC029",
+    "name": "琥珀游戏币",
+    "exchange": "crypto",
+    "sector": "链游",
+    "board": "coin",
+    "startPriceUnits": 149900,
+    "floatShares": 3890000
+  },
+  {
+    "ticker": "CC030",
+    "name": "孤帆游戏币",
+    "exchange": "crypto",
+    "sector": "链游",
+    "board": "coin",
+    "startPriceUnits": 617200,
+    "floatShares": 1195000
+  },
+  {
+    "ticker": "CC031",
+    "name": "山岚游戏币",
+    "exchange": "crypto",
+    "sector": "链游",
+    "board": "coin",
+    "startPriceUnits": 715800,
+    "floatShares": 5323000
+  },
+  {
+    "ticker": "CC032",
+    "name": "赤狐藏品币",
+    "exchange": "crypto",
+    "sector": "数字藏品",
+    "board": "coin",
+    "startPriceUnits": 319200,
+    "floatShares": 3387000
+  },
+  {
+    "ticker": "CC033",
+    "name": "铁砧藏品币",
+    "exchange": "crypto",
+    "sector": "数字藏品",
+    "board": "coin",
+    "startPriceUnits": 593500,
+    "floatShares": 4000000
+  },
+  {
+    "ticker": "CC034",
+    "name": "潮汐藏品币",
+    "exchange": "crypto",
+    "sector": "数字藏品",
+    "board": "coin",
+    "startPriceUnits": 781400,
+    "floatShares": 2090000
+  },
+  {
+    "ticker": "CC035",
+    "name": "铁砧智算币",
+    "exchange": "crypto",
+    "sector": "人工智能币",
+    "board": "coin",
+    "startPriceUnits": 342700,
+    "floatShares": 5265000
+  },
+  {
+    "ticker": "CC036",
+    "name": "纸船智算币",
+    "exchange": "crypto",
+    "sector": "人工智能币",
+    "board": "coin",
+    "startPriceUnits": 190200,
+    "floatShares": 3780000
+  },
+  {
+    "ticker": "CC037",
+    "name": "慢雾智算币",
+    "exchange": "crypto",
+    "sector": "人工智能币",
+    "board": "coin",
+    "startPriceUnits": 253400,
+    "floatShares": 7578000
+  },
+  {
+    "ticker": "CC038",
+    "name": "锚点社交币",
+    "exchange": "crypto",
+    "sector": "社交币",
+    "board": "coin",
+    "startPriceUnits": 554300,
+    "floatShares": 7723000
+  },
+  {
+    "ticker": "CC039",
+    "name": "浅层社交币",
+    "exchange": "crypto",
+    "sector": "社交币",
+    "board": "coin",
+    "startPriceUnits": 668200,
+    "floatShares": 7802000
+  },
+  {
+    "ticker": "CC040",
+    "name": "雾灯社交币",
+    "exchange": "crypto",
+    "sector": "社交币",
+    "board": "coin",
+    "startPriceUnits": 562400,
+    "floatShares": 1530000
+  },
+  {
+    "ticker": "CC041",
+    "name": "海螺支付币",
+    "exchange": "crypto",
+    "sector": "支付币",
+    "board": "coin",
+    "startPriceUnits": 611300,
+    "floatShares": 1368000
+  },
+  {
+    "ticker": "CC042",
+    "name": "石桥支付币",
+    "exchange": "crypto",
+    "sector": "支付币",
+    "board": "coin",
+    "startPriceUnits": 158500,
+    "floatShares": 3548000
+  },
+  {
+    "ticker": "CC043",
+    "name": "锚点支付币",
+    "exchange": "crypto",
+    "sector": "支付币",
+    "board": "coin",
+    "startPriceUnits": 208000,
+    "floatShares": 7047000
+  },
+  {
+    "ticker": "CC044",
+    "name": "夜航币",
+    "exchange": "crypto",
+    "sector": "迷因币",
+    "board": "coin",
+    "startPriceUnits": 383800,
+    "floatShares": 5316000
+  },
+  {
+    "ticker": "CC045",
+    "name": "枫叶币",
+    "exchange": "crypto",
+    "sector": "迷因币",
+    "board": "coin",
+    "startPriceUnits": 303600,
+    "floatShares": 7305000
+  },
+  {
+    "ticker": "CM004",
+    "name": "澄江轻质原油",
+    "exchange": "dazong",
+    "sector": "原油",
+    "board": "future",
+    "startPriceUnits": 522000,
+    "floatShares": 146000
+  },
+  {
+    "ticker": "CM005",
+    "name": "澄江天然气",
+    "exchange": "dazong",
+    "sector": "天然气",
+    "board": "future",
+    "startPriceUnits": 558500,
+    "floatShares": 120000
+  },
+  {
+    "ticker": "CM006",
+    "name": "北海液化气",
+    "exchange": "dazong",
+    "sector": "天然气",
+    "board": "future",
+    "startPriceUnits": 164200,
+    "floatShares": 156000
+  },
+  {
+    "ticker": "CM007",
+    "name": "黑煤",
+    "exchange": "dazong",
+    "sector": "动力煤",
+    "board": "future",
+    "startPriceUnits": 71700,
+    "floatShares": 229000
+  },
+  {
+    "ticker": "CM008",
+    "name": "江州动力煤",
+    "exchange": "dazong",
+    "sector": "动力煤",
+    "board": "future",
+    "startPriceUnits": 683500,
+    "floatShares": 237000
+  },
+  {
+    "ticker": "CM009",
+    "name": "江州黄金",
+    "exchange": "dazong",
+    "sector": "黄金",
+    "board": "future",
+    "startPriceUnits": 685800,
+    "floatShares": 321000
+  },
+  {
+    "ticker": "CM010",
+    "name": "银湾金",
+    "exchange": "dazong",
+    "sector": "黄金",
+    "board": "future",
+    "startPriceUnits": 294700,
+    "floatShares": 175000
+  },
+  {
+    "ticker": "CM011",
+    "name": "银锭",
+    "exchange": "dazong",
+    "sector": "白银",
+    "board": "future",
+    "startPriceUnits": 513700,
+    "floatShares": 306000
+  },
+  {
+    "ticker": "CM012",
+    "name": "江州白银",
+    "exchange": "dazong",
+    "sector": "白银",
+    "board": "future",
+    "startPriceUnits": 41100,
+    "floatShares": 202000
+  },
+  {
+    "ticker": "CM013",
+    "name": "青铜精矿",
+    "exchange": "dazong",
+    "sector": "铜",
+    "board": "future",
+    "startPriceUnits": 323100,
+    "floatShares": 141000
+  },
+  {
+    "ticker": "CM014",
+    "name": "青铝",
+    "exchange": "dazong",
+    "sector": "铝",
+    "board": "future",
+    "startPriceUnits": 413800,
+    "floatShares": 308000
+  },
+  {
+    "ticker": "CM015",
+    "name": "江州铝锭",
+    "exchange": "dazong",
+    "sector": "铝",
+    "board": "future",
+    "startPriceUnits": 737200,
+    "floatShares": 307000
+  },
+  {
+    "ticker": "CM016",
+    "name": "镍板",
+    "exchange": "dazong",
+    "sector": "锌镍",
+    "board": "future",
+    "startPriceUnits": 270400,
+    "floatShares": 351000
+  },
+  {
+    "ticker": "CM017",
+    "name": "锌锭",
+    "exchange": "dazong",
+    "sector": "锌镍",
+    "board": "future",
+    "startPriceUnits": 239000,
+    "floatShares": 365000
+  },
+  {
+    "ticker": "CM018",
+    "name": "赤铁",
+    "exchange": "dazong",
+    "sector": "铁矿石",
+    "board": "future",
+    "startPriceUnits": 894700,
+    "floatShares": 177000
+  },
+  {
+    "ticker": "CM019",
+    "name": "北海铁矿",
+    "exchange": "dazong",
+    "sector": "铁矿石",
+    "board": "future",
+    "startPriceUnits": 542700,
+    "floatShares": 46000
+  },
+  {
+    "ticker": "CM020",
+    "name": "江州螺纹",
+    "exchange": "dazong",
+    "sector": "螺纹钢",
+    "board": "future",
+    "startPriceUnits": 888000,
+    "floatShares": 154000
+  },
+  {
+    "ticker": "CM021",
+    "name": "临江螺纹",
+    "exchange": "dazong",
+    "sector": "螺纹钢",
+    "board": "future",
+    "startPriceUnits": 501900,
+    "floatShares": 116000
+  },
+  {
+    "ticker": "CM022",
+    "name": "澄江豆粕",
+    "exchange": "dazong",
+    "sector": "大豆",
+    "board": "future",
+    "startPriceUnits": 673400,
+    "floatShares": 173000
+  },
+  {
+    "ticker": "CM023",
+    "name": "江州玉米",
+    "exchange": "dazong",
+    "sector": "玉米",
+    "board": "future",
+    "startPriceUnits": 325900,
+    "floatShares": 172000
+  },
+  {
+    "ticker": "CM024",
+    "name": "北原玉米",
+    "exchange": "dazong",
+    "sector": "玉米",
+    "board": "future",
+    "startPriceUnits": 410300,
+    "floatShares": 357000
+  },
+  {
+    "ticker": "CM025",
+    "name": "江州棉花",
+    "exchange": "dazong",
+    "sector": "棉花",
+    "board": "future",
+    "startPriceUnits": 169500,
+    "floatShares": 214000
+  },
+  {
+    "ticker": "CM026",
+    "name": "西岭棉花",
+    "exchange": "dazong",
+    "sector": "棉花",
+    "board": "future",
+    "startPriceUnits": 76400,
+    "floatShares": 357000
+  },
+  {
+    "ticker": "CM027",
+    "name": "江州白糖",
+    "exchange": "dazong",
+    "sector": "白糖",
+    "board": "future",
+    "startPriceUnits": 560600,
+    "floatShares": 217000
+  },
+  {
+    "ticker": "CM028",
+    "name": "南枝白糖",
+    "exchange": "dazong",
+    "sector": "白糖",
+    "board": "future",
+    "startPriceUnits": 420200,
+    "floatShares": 40000
+  },
+  {
+    "ticker": "CM029",
+    "name": "江州生猪",
+    "exchange": "dazong",
+    "sector": "生猪",
+    "board": "future",
+    "startPriceUnits": 255900,
+    "floatShares": 249000
+  },
+  {
+    "ticker": "CM030",
+    "name": "云岫生猪",
+    "exchange": "dazong",
+    "sector": "生猪",
+    "board": "future",
+    "startPriceUnits": 46400,
+    "floatShares": 379000
+  }
+]

@@ -1,0 +1,12 @@
+[
+  { "day": 73, "minute": 600, "ticker": "LJ001", "fairDeltaBps": -200, "headline": "临江精密宣布产线检修，短期产能下降。", "major": false },
+  { "day": 78, "minute": 840, "ticker": "LJ001", "fairDeltaBps": 400, "headline": "市场传闻临江精密拿下大额订单。", "major": true },
+  { "day": 84, "minute": 630, "ticker": "LJ001", "fairDeltaBps": -300, "headline": "公司辟谣订单传闻，股价承压。", "major": true },
+  { "day": 91, "minute": 615, "ticker": "LJ001", "fairDeltaBps": 500, "headline": "季度订单超预期，机构上调估价。", "major": true },
+  { "day": 92, "minute": 820, "ticker": "LJ001", "fairDeltaBps": -250, "headline": "原材料涨价，毛利率面临压力。", "major": true },
+  { "day": 94, "minute": 660, "ticker": "LJ001", "fairDeltaBps": 200, "headline": "有机构前来调研，市场情绪转暖。", "major": false },
+  { "day": 96, "minute": 860, "ticker": "LJ001", "fairDeltaBps": -600, "headline": "主力产品被要求召回，公允价值下修。", "major": true },
+  { "day": 98, "minute": 605, "ticker": "LJ001", "fairDeltaBps": 350, "headline": "公司公布回购计划。", "major": true },
+  { "day": 101, "minute": 790, "exchange": "dongfang", "fairDeltaBps": 450, "headline": "行业政策利好，板块估值抬升。", "major": true },
+  { "day": 105, "minute": 585, "ticker": "LJ001", "fairDeltaBps": -400, "headline": "高管披露减持计划。", "major": true }
+]

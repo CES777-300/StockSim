@@ -1,0 +1,22 @@
+{
+  "id": "dazong",
+  "name": "大宗",
+  "lotSize": 1,
+  "limitBps": 800,
+  "tickUnits": 100,
+  "tPlusDays": 0,
+  "allowShort": true,
+  "leverage": 10,
+  "canRoll": true,
+  "commissionNumerator": 5,
+  "commissionDenominator": 100000,
+  "minCommissionUnits": 10000,
+  "stampNumerator": 0,
+  "stampDenominator": 10000,
+  "stampOnSellOnly": true,
+  "slippageLotsPerExtraTick": 1000,
+  "sessions": [
+    { "open": 570, "close": 690 },
+    { "open": 780, "close": 900 }
+  ]
+}

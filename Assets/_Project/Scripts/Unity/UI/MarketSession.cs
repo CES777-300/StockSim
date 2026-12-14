@@ -1,0 +1,1516 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using UnityEngine;
+using UnityEngine.UIElements;
+using StockSim.Core;
+
+namespace StockSim.Unity
+{
+    public sealed class MarketSession : MonoBehaviour
+    {
+        enum Shell
+        {
+            Market,
+            Sector,
+            Stock,
+            Watch,
+            Settings,
+            Bank,
+            Career,
+            Saves,
+            Help,
+            News,
+            Journal,
+            Growth
+        }
+
+        GameSimulation _sim;
+        CommandQueue _queue;
+        MarketView _ui;
+        TerminalPrefs _prefs;
+        Shell _shell = Shell.Market;
+        string _browseExchange = "dongfang";
+        string _openSector = "";
+        int _speed;
+        float _accumulator;
+        bool _minuteChart = true;
+        bool _debug;
+        bool _priceSeeded;
+        int _paintedBars = -1;
+        SessionPhase _paintedPhase;
+        bool _resident;
+        SandboxSettings _sandbox;
+        bool _savesPainted;
+        HelpBook _help;
+        Profile _profile;
+        IAchievementService _achievements;
+        RunStats _stats;
+        int _newsKinds;
+        int _sectorCount;
+        List<MilestoneText> _achievementText = new List<MilestoneText>();
+        List<MilestoneText> _endingText = new List<MilestoneText>();
+        string _ending;
+        readonly HashSet<string> _endingsThisRun = new HashSet<string>();
+        int _seenFills;
+        string _tipShowing;
+        int _savedDay = -1;
+
+        public bool ReviewVisible => _ui != null && _ui.ReviewVisible;
+        public string ReviewText => _ui == null ? "" : _ui.ReviewText;
+        public string LastMessage { get; private set; }
+        public string ActiveTicker => _sim == null ? "" : _sim.ActiveTicker;
+        public Money Equity => _sim == null ? Money.Zero : _sim.Equity();
+        public IReadOnlyList<Book> Books => _sim == null ? new List<Book>() : (IReadOnlyList<Book>)_sim.Books;
+        public string ActiveExchange => _sim == null ? "" : _sim.Rules.Id;
+        public bool UsingMinuteChart => _minuteChart;
+        public int ChartDailyWindow => _prefs == null ? 0 : _prefs.DailyWindow;
+        public bool ChartShowsPrevClose => _prefs != null && _prefs.ShowPrevClose;
+        public string EarningsText => _sim == null ? "" : _sim.ActiveEarnings;
+        public string CareerText { get; private set; }
+        public string WatchGroupName => _prefs == null ? TerminalPrefs.DefaultGroup : _prefs.WatchGroup;
+        public int WatchGroupCount => _prefs == null ? 0 : _prefs.GroupNames().Length;
+        public bool AttentionVisible => _prefs != null && _prefs.ShowAttention;
+        public string DifficultyId => _prefs == null ? DifficultyPreset.Standard : DifficultyPreset.Normalize(_prefs.Difficulty);
+
+        PanelSettings _panel;
+        public string StartupError { get; private set; }
+
+        void OnDestroy()
+        {
+            if (_panel != null)
+                Destroy(_panel);
+        }
+
+        void Awake()
+        {
+            try
+            {
+                Initialize();
+            }
+            catch (Exception error)
+            {
+                StartupError = "无法进入游戏，请检查游戏文件或选择其他存档。";
+                SessionLaunch.RestoreSlot = null;
+                SessionLaunch.Sandbox = null;
+                Debug.LogException(error);
+                gameObject.SetActive(false);
+                Destroy(gameObject);
+            }
+        }
+
+        void Initialize()
+        {
+            var panel = Instantiate(Resources.Load<PanelSettings>("StockSimPanel"));
+            _panel = panel;
+            panel.scaleMode = PanelScaleMode.ScaleWithScreenSize;
+            panel.screenMatchMode = PanelScreenMatchMode.MatchWidthOrHeight;
+            panel.referenceResolution = new Vector2Int(1920, 1080);
+            panel.match = 0.5f;
+            panel.clearColor = true;
+            panel.colorClearValue = new Color(0.043f, 0.055f, 0.075f, 1f);
+            panel.themeStyleSheet = Resources.Load<ThemeStyleSheet>("UnityDefaultRuntimeTheme");
+
+            var document = gameObject.AddComponent<UIDocument>();
+            document.panelSettings = panel;
+
+            _prefs = TerminalPrefs.Load();
+            _profile = ProfileStore.Load();
+            string dir = Application.isEditor
+                ? Path.Combine(Application.dataPath, "_Project", "Data")
+                : Path.Combine(Application.streamingAssetsPath, "StockSim");
+            SimConfig config = SimConfig.Load(dir);
+            string helpPath = Path.Combine(dir, "help.json");
+            _help = File.Exists(helpPath) ? HelpBook.Read(JsonValue.ReadFile(helpPath)) : HelpBook.Empty();
+            string difficulty = string.IsNullOrEmpty(SessionLaunch.Difficulty)
+                ? _prefs.Difficulty
+                : SessionLaunch.Difficulty;
+            SaveData restore = string.IsNullOrEmpty(SessionLaunch.RestoreSlot) ? null : SaveGame.Read(SessionLaunch.RestoreSlot);
+            if (!string.IsNullOrEmpty(SessionLaunch.RestoreSlot) && restore == null)
+                throw new InvalidDataException("存档无法读取");
+            SessionLaunch.RestoreSlot = null;
+            if (restore != null)
+            {
+                GameSimulation.PrepareConfig(config, restore);
+                _prefs.Difficulty = DifficultyPreset.Normalize(restore.Difficulty);
+                _resident = restore.Resident;
+                _sandbox = restore.Sandbox;
+                _sim = GameSimulation.Restore(config, restore);
+                _savedDay = _sim.Clock.TradingDayIndex;
+            }
+            else
+            {
+                if (!string.IsNullOrEmpty(SessionLaunch.ChapterId))
+                {
+                    string selected = SessionLaunch.ChapterId;
+                    SessionLaunch.ChapterId = null;
+                    config.Chapters.Find(c => c.Id == selected).Apply(config);
+                }
+                // Fresh campaigns vary the case and market. Saves and sandbox preserve their seed.
+                if (SessionLaunch.Sandbox == null)
+                {
+                    var random = new PcgRandom((ulong)DateTime.UtcNow.Ticks);
+                    config.Seed = ((ulong)random.NextUInt() << 32) | random.NextUInt();
+                }
+                config.Investigation = true;
+                DifficultyPreset.Apply(config, difficulty);
+                _prefs.Difficulty = DifficultyPreset.Normalize(difficulty);
+                _resident = SessionLaunch.Resident;
+                _sandbox = SessionLaunch.Sandbox;
+                SessionLaunch.Sandbox = null;
+                if (_sandbox != null)
+                {
+                    _resident = _sandbox.Resident;
+                    _sandbox.Apply(config);
+                }
+                foreach (KeyValuePair<string, int> pair in _profile.Skills)
+                    config.Skills[pair.Key] = pair.Value;
+                if (_sandbox == null)
+                    _profile.Runs++;
+                _sim = GameSimulation.Start(config, _resident);
+                _intro = true;
+                _savedDay = _sim.Clock.TradingDayIndex;
+            }
+            if (_sandbox != null)
+                _profile = new Profile();
+            _achievements = new LocalAchievementService(_profile);
+            _stats = restore?.Stats ?? new RunStats { StartDay = config.WarmupDays, PeakEquity = _sim.Equity() };
+            if (restore?.Stats != null)
+            {
+                _endingsThisRun.UnionWith(restore.Endings);
+                _seenFills = _sim.TodayFills.Count;
+            }
+            _newsKinds = config.News == null ? 0 : config.News.Archetypes.Count;
+            var sectors = new HashSet<string>();
+            for (int i = 0; i < _sim.Books.Count; i++)
+                sectors.Add(_sim.Books[i].Rules.Id + "/" + _sim.Books[i].Sector);
+            _sectorCount = sectors.Count;
+            string milestones = Path.Combine(dir, "milestones.json");
+            if (File.Exists(milestones))
+            {
+                JsonValue root = JsonValue.ReadFile(milestones);
+                _achievementText = Milestones.Read(root, "achievements");
+                _endingText = Milestones.Read(root, "endings");
+            }
+            _queue = new CommandQueue();
+            _ui = new MarketView(document.rootVisualElement);
+            _minuteChart = _prefs.DefaultMinute;
+            _speed = _prefs.DefaultSpeed;
+            _browseExchange = _sim.Rules.Id;
+            _ui.BindPrefs(_prefs);
+            _ui.SetSearchSource(_sim.Books);
+            _ui.SetChartMode(_minuteChart);
+            _ui.SetMarketMode(_prefs.DefaultMarket);
+            _ui.SetCustomLabel(_prefs.CustomFractionBps / 100);
+            _ui.QuantityText = (_sim.Rules.LotSize * _prefs.DefaultLots).ToString();
+            ShowIdentity();
+            Wire();
+            Refresh(true);
+        }
+
+        void Wire()
+        {
+            _ui.PauseClicked += () => SetSpeed(0);
+            _ui.Speed1Clicked += () => SetSpeed(1);
+            _ui.Speed4Clicked += () => SetSpeed(4);
+            _ui.Speed16Clicked += () => SetSpeed(16);
+            _ui.NextEventClicked += SkipToNextEvent;
+            _ui.NextOpenClicked += SkipToNextOpen;
+            _ui.MinuteClicked += () => SetChart(true);
+            _ui.DailyClicked += () => SetChart(false);
+            _ui.MarketClicked += () =>
+            {
+                _ui.SetMarketMode(true);
+                Refresh(false);
+            };
+            _ui.LimitClicked += () =>
+            {
+                _ui.SetMarketMode(false);
+                Refresh(false);
+            };
+            _ui.MinusClicked += () => StepQuantity(-_sim.Rules.LotSize);
+            _ui.PlusClicked += () => StepQuantity(_sim.Rules.LotSize);
+            _ui.AllClicked += () => SetQuantityFraction(1);
+            _ui.HalfClicked += () => SetQuantityFraction(2);
+            _ui.ThirdClicked += () => SetQuantityBps(_prefs.CustomFractionBps);
+            _ui.BuyClicked += () => Submit(Side.Buy);
+            _ui.SellClicked += () => Submit(Side.Sell);
+            _ui.ShortClicked += () => Submit(Side.Sell, true);
+            _ui.RollClicked += () =>
+            {
+                _queue.Enqueue(new RollContractCommand());
+                CommandResult rolled = _queue.Drain(_sim);
+                LastMessage = rolled.Message;
+                Refresh(true);
+            };
+            _ui.CancelClicked += CancelNewest;
+            _ui.ResearchClicked += () => RunBank(new ResearchCommand(_sim.ActiveTicker));
+            _ui.DismissClicked += () =>
+            {
+                if (_intro)
+                    _intro = false;
+                else if (_ending != null)
+                {
+                    bool over = Milestones.EndsRun(_ending);
+                    _ending = null;
+                    if (over)
+                    {
+                        BackToMenu();
+                        return;
+                    }
+                }
+                else if (!string.IsNullOrEmpty(_sim.RegulationNotice))
+                    _sim.AcknowledgeRegulation();
+                else if (!string.IsNullOrEmpty(_sim.CareerNotice))
+                    _sim.AcknowledgeCareer();
+                else
+                {
+                    _sim.AcknowledgeAllInbox();
+                    _briefing = false;
+                }
+                Refresh(true);
+            };
+            _ui.ReviewNextClicked += () => { if (_sim.Finished) BackToMenu(); else SkipToNextOpen(); };
+            _ui.JournalClicked += () => { _shell = Shell.Journal; Refresh(true); };
+            _ui.NavMarketClicked += () =>
+            {
+                _shell = Shell.Market;
+                Refresh(true);
+            };
+            _ui.NavWatchClicked += () =>
+            {
+                _shell = Shell.Watch;
+                Refresh(true);
+            };
+            _ui.NavSettingsClicked += () =>
+            {
+                _shell = Shell.Settings;
+                Refresh(true);
+            };
+            _ui.NavBankClicked += () =>
+            {
+                _shell = Shell.Bank;
+                Refresh(true);
+            };
+            _ui.NavCareerClicked += () =>
+            {
+                _shell = Shell.Career;
+                Refresh(true);
+            };
+            _ui.NavSaveClicked += () =>
+            {
+                _shell = Shell.Saves;
+                _savesPainted = false;
+                Refresh(true);
+            };
+            _ui.NavHelpClicked += () =>
+            {
+                _shell = Shell.Help;
+                Refresh(true);
+            };
+            _ui.NavNewsClicked += () =>
+            {
+                _sim.AcknowledgeAllInbox();
+                _briefing = false;
+                _shell = Shell.News;
+                Refresh(true);
+            };
+            _ui.NavGrowthClicked += () =>
+            {
+                _shell = Shell.Growth;
+                Refresh(true);
+            };
+            _ui.ToCloseClicked += () =>
+            {
+                _sim.RunToReview();
+                Refresh(true);
+            };
+            _ui.SkipWeekClicked += () =>
+            {
+                for (int i = 0; i < 5; i++)
+                {
+                    if (_sim.Phase == SessionPhase.Trading)
+                        _sim.RunToReview();
+                    if (_ending != null || _sim.Imprisoned)
+                        break;
+                    _sim.AdvanceToNextOpen();
+                    Progress();
+                }
+                Refresh(true);
+            };
+            _ui.TipOkClicked += () => DismissTip(false);
+            _ui.TipsOffClicked += () => DismissTip(true);
+            _ui.SectorClicked += sector =>
+            {
+                _openSector = sector;
+                _shell = Shell.Sector;
+                Refresh(true);
+            };
+            _ui.ExchangeClicked += id =>
+            {
+                _browseExchange = id;
+                _shell = Shell.Market;
+                Refresh(true);
+            };
+            _ui.StockClicked += OpenStock;
+            _ui.BackClicked += () =>
+            {
+                _shell = string.IsNullOrEmpty(_openSector) ? Shell.Market : Shell.Sector;
+                Refresh(true);
+            };
+            _ui.StarClicked += () =>
+            {
+                _prefs.ToggleWatch(_sim.ActiveTicker);
+                _prefs.Save();
+                LastMessage = _prefs.Watching(_sim.ActiveTicker) ? "已加入自选" : "已移出自选";
+                Refresh(false);
+            };
+            _ui.WatchGroupClicked += group =>
+            {
+                _prefs.WatchGroup = group;
+                _prefs.Save();
+                Refresh(true);
+            };
+            _ui.AddWatchGroupClicked += () => _ui.AskGroupName(_prefs, name =>
+            {
+                _prefs.AddGroup(name);
+                _prefs.Save();
+                LastMessage = "已新建 " + _prefs.WatchGroup;
+                Refresh(true);
+            });
+            _ui.PrefsChanged += () =>
+            {
+                _prefs.Save();
+                _ui.ApplyLive(_prefs);
+                Refresh(true);
+            };
+        }
+
+        void OpenStock(string ticker)
+        {
+            _queue.Enqueue(new SwitchStockCommand(ticker));
+            CommandResult result = _queue.Drain(_sim);
+            LastMessage = result.Message;
+            if (!result.Ok)
+            {
+                Refresh(true);
+                return;
+            }
+            _priceSeeded = false;
+            _shell = Shell.Stock;
+            IReadOnlyList<Book> books = _sim.Books;
+            for (int i = 0; i < books.Count; i++)
+            {
+                if (books[i].Ticker != ticker)
+                    continue;
+                _openSector = books[i].Sector;
+                _browseExchange = books[i].Rules.Id;
+                break;
+            }
+            ShowIdentity();
+            _ui.QuantityText = (_sim.Rules.LotSize * _prefs.DefaultLots).ToString();
+            if (_prefs.AutoResume && _speed == 0)
+                _speed = _prefs.DefaultSpeed < 1 ? 1 : _prefs.DefaultSpeed;
+            Refresh(true);
+        }
+
+        float _nextListRefresh;
+        bool _pendingListRefresh;
+
+        void Update()
+        {
+            if (_sim == null || _ui == null)
+                return;
+
+            if (_ui.DialogOpen) return;
+            if (Input.GetKeyDown(KeyCode.F1))
+                _debug = !_debug;
+            bool blocked = PausedByPage;
+            if (!blocked && !_ui.IsTyping)
+            {
+                if (_shell == Shell.Stock && Input.GetKeyDown(_prefs.BuyKey))
+                    Submit(Side.Buy);
+                else if (_shell == Shell.Stock && Input.GetKeyDown(_prefs.SellKey))
+                    Submit(Side.Sell);
+                else if (_shell == Shell.Stock && Input.GetKeyDown(_prefs.CancelKey))
+                    CancelNewest();
+                else if (Input.GetKeyDown(_prefs.PauseKey))
+                    SetSpeed(_speed == 0 ? 1 : 0);
+                else if (Input.GetKeyDown(_prefs.NextEventKey))
+                    SkipToNextEvent();
+                else if (Input.GetKeyDown(_prefs.NextOpenKey))
+                    SkipToNextOpen();
+            }
+
+            int speed = blocked ? 0 : _speed;
+            if (_sim.Phase == SessionPhase.Review)
+                speed = 0;
+            else if (_prefs.ForceEventSpeed && _sim.ShouldForceNormalSpeed && speed > 1)
+                speed = 1;
+
+            _accumulator += Time.unscaledDeltaTime * speed;
+            int guard = 0;
+            while (speed > 0 && _accumulator >= 1f && guard++ < 64 && _sim.Phase == SessionPhase.Trading)
+            {
+                _accumulator -= 1f;
+                _sim.Tick();
+                CheckBriefing();
+                if (PausedByPage) break;
+            }
+            if (_sim.Phase == SessionPhase.Review)
+                _accumulator = 0f;
+
+            if (_sim.Career.GameOver && _ending == null)
+            {
+                if (_sandbox == null)
+                    Progress();
+                else
+                    _ending = Milestones.Ending(_sim, _stats, _endingsThisRun);
+            }
+            if (_sim.Clock.TradingDayIndex != _savedDay)
+            {
+                Progress();
+                AutoSave();
+            }
+            bool structural = _paintedBars != _sim.TodayMinutes.Count || _paintedPhase != _sim.Phase;
+            // Rebuilding a table between pointer-down and pointer-up drops the click at 16x.
+            bool listing = _shell == Shell.Market || _shell == Shell.Sector || _shell == Shell.Watch || _shell == Shell.News;
+            if (listing && _sim.Phase == SessionPhase.Trading && (structural || _pendingListRefresh))
+            {
+                _pendingListRefresh = Input.GetMouseButton(0) || Time.unscaledTime < _nextListRefresh;
+                structural = !_pendingListRefresh;
+                if (structural) _nextListRefresh = Time.unscaledTime + 0.25f;
+            }
+            else _pendingListRefresh = false;
+            Refresh(structural);
+        }
+
+        bool PausedByPage => _ui.DialogOpen || _intro || _ending != null || _shell == Shell.Saves || _shell == Shell.Settings || _shell == Shell.Help || _shell == Shell.Journal || _shell == Shell.Bank || _shell == Shell.Career ||
+            !string.IsNullOrEmpty(_sim.RegulationNotice) || !string.IsNullOrEmpty(_sim.CareerNotice) ||
+            (!_prefs.MuteNews && _briefing && _sim.Inbox.Count > 0);
+
+        int AverageChangeBps()
+        {
+            IReadOnlyList<Book> books = _sim.Books;
+            if (books.Count == 0)
+                return 0;
+            long sum = 0;
+            for (int i = 0; i < books.Count; i++)
+                sum += books[i].ChangeBps();
+            return (int)(sum / books.Count);
+        }
+
+        static string Percent(int bps)
+        {
+            int abs = Math.Abs(bps);
+            string text = (abs / 100) + "." + (abs % 100).ToString("00") + "%";
+            if (bps > 0)
+                return "+" + text;
+            if (bps < 0)
+                return "-" + text;
+            return text;
+        }
+
+        void ShowIdentity()
+        {
+            string sector = "";
+            IReadOnlyList<Book> books = _sim.Books;
+            for (int i = 0; i < books.Count; i++)
+            {
+                if (books[i].Ticker == _sim.ActiveTicker)
+                {
+                    sector = books[i].Sector;
+                    break;
+                }
+            }
+            _ui.SetIdentity(_sim.Company.Name, _sim.ActiveTicker + " · " + sector, _sim.Rules.Name);
+        }
+
+        public CommandResult SubmitMarket(Side side, int quantity)
+        {
+            _ui.SetMarketMode(true);
+            _ui.QuantityText = quantity.ToString();
+            return Submit(side);
+        }
+
+        public void RunToReview()
+        {
+            _sim.RunToReview();
+            _speed = 0;
+            Refresh(true);
+        }
+
+        public bool GoToNextOpen()
+        {
+            bool ok = _sim.AdvanceToNextOpen();
+            _speed = 0;
+            _priceSeeded = false;
+            Refresh(true);
+            return ok;
+        }
+
+        public void ShowMarketBoard(string exchangeId)
+        {
+            if (!string.IsNullOrEmpty(exchangeId))
+                _browseExchange = exchangeId;
+            _shell = Shell.Market;
+            Refresh(true);
+        }
+
+        public void ShowSectorBoard(string sector)
+        {
+            _openSector = sector;
+            _shell = Shell.Sector;
+            Refresh(true);
+        }
+
+        public CommandResult ShowStockBoard(string ticker)
+        {
+            OpenStock(ticker);
+            if (_sim.ActiveTicker != ticker)
+                return CommandResult.Fail(LastMessage);
+            return CommandResult.Success(LastMessage);
+        }
+
+        public void ShowMinuteChart()
+        {
+            SetChart(true);
+        }
+
+        public void ShowDailyChart()
+        {
+            SetChart(false);
+        }
+
+        public void ShowSettingsBoard()
+        {
+            _shell = Shell.Settings;
+            Refresh(true);
+        }
+
+        public void SaveTo(string slot)
+        {
+            try
+            {
+                SaveGame.Write(slot, CaptureSave());
+                LastMessage = "已存到" + SaveGame.Label(slot);
+            }
+            catch (System.Exception error)
+            {
+                LastMessage = "存档失败：" + error.Message;
+                Debug.LogWarning(LastMessage);
+            }
+            _savesPainted = false;
+            Refresh(true);
+        }
+
+        public void LoadFrom(string slot)
+        {
+            if (SaveGame.Read(slot) == null)
+            {
+                LastMessage = SaveGame.Label(slot) + "是空的";
+                Refresh(false);
+                return;
+            }
+            SessionLaunch.RestoreSlot = slot;
+            var next = new GameObject("Market").AddComponent<MarketSession>();
+            if (next.StartupError != null)
+            {
+                LastMessage = next.StartupError;
+                Refresh(false);
+                return;
+            }
+            Destroy(gameObject);
+        }
+
+        SaveData CaptureSave()
+        {
+            SaveData save = _sim.Capture(DifficultyId, _resident, SaveGame.Now());
+            save.Sandbox = _sandbox;
+            save.Stats = _stats;
+            save.Endings.UnionWith(_endingsThisRun);
+            return save;
+        }
+
+        void AutoSave()
+        {
+            _savedDay = _sim.Clock.TradingDayIndex;
+            if (!SessionLaunch.AutoSave)
+                return;
+            if (_sim.Career != null && _sim.Career.GameOver)
+                return;
+            try
+            {
+                SaveGame.Write(SaveGame.Auto, CaptureSave());
+            }
+            catch (System.Exception error)
+            {
+                LastMessage = "自动存档失败：" + error.Message;
+                Debug.LogWarning(LastMessage);
+            }
+        }
+
+        int _progressDay = -1;
+        bool _intro;
+
+        /// <summary>
+        /// 每个新交易日记一次成长：经验、图鉴、破产博物馆、成就、结局。只在开局之后的交易日算。
+        /// </summary>
+        void Progress()
+        {
+            int day = _sim.Clock.TradingDayIndex;
+            // 沙盒局不计成长：本金和规则都是自己定的。
+            if ((day == _progressDay && !_sim.Career.GameOver) || _stats == null || _sandbox != null)
+                return;
+            _progressDay = day;
+            bool wasBankrupt = _stats.EverBankrupt;
+            bool wasJailed = _stats.EverJailed;
+            bool wasLiquidated = _stats.EverLiquidated;
+            _stats.Observe(_sim);
+            if (!_sim.Imprisoned && !_sim.Career.GameOver)
+                _profile.Xp += 2;
+            if (!wasBankrupt && _stats.EverBankrupt)
+                Exhibit("破产");
+            if (!wasJailed && _stats.EverJailed)
+                Exhibit("入狱");
+            if (!wasLiquidated && _stats.EverLiquidated)
+                Exhibit("强平");
+
+            List<string> unlocked = Milestones.Achieved(_sim, _stats, _profile);
+            for (int i = 0; i < unlocked.Count; i++)
+            {
+                _achievements.Unlock(unlocked[i]);
+                _profile.Xp += 30;
+                LastMessage = "解锁成就：" + MilestoneName(_achievementText, unlocked[i]);
+            }
+
+            string ending = Milestones.Ending(_sim, _stats, _endingsThisRun);
+            if (ending != null)
+            {
+                _endingsThisRun.Add(ending);
+                _profile.Endings.Add(ending);
+                _profile.Xp += 300;
+                _ending = ending;
+                SetSpeed(0);
+            }
+            _ui.Growth.Invalidate();
+            SaveProfile();
+        }
+
+        void Exhibit(string kind)
+        {
+            _profile.Museum.Add(new MuseumEntry
+            {
+                Kind = kind,
+                GameDate = _sim.Clock.Date.ToString(),
+                RealDate = SaveGame.Now(),
+                Peak = EarningsCalendar.Big(_stats.PeakEquity),
+                Lesson = _sim.Career.CurrentLesson == null ? "" : _sim.Career.CurrentLesson.Text
+            });
+            _profile.Xp += 100;
+        }
+
+        string EndingText()
+        {
+            for (int i = 0; i < _endingText.Count; i++)
+            {
+                if (_endingText[i].Id == _ending)
+                    return "结局 · " + _endingText[i].Name + "\n" + _endingText[i].Text
+                        + (Milestones.EndsRun(_ending) ? "\n\n点「知道了」回到主菜单。" : "\n\n可以继续玩下去。");
+            }
+            return "结局 · " + _ending;
+        }
+
+        static string MilestoneName(List<MilestoneText> list, string id)
+        {
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i].Id == id)
+                    return list[i].Name;
+            }
+            return id;
+        }
+
+        void SaveAndReturn()
+        {
+            try
+            {
+                SaveGame.Write(SaveGame.Auto, CaptureSave());
+            }
+            catch (System.Exception error)
+            {
+                LastMessage = "未能保存，已留在本局：" + error.Message;
+                Refresh(false);
+                return;
+            }
+            BackToMenu();
+        }
+
+        void BackToMenu()
+        {
+            SaveProfile();
+            new GameObject("FrontDoor").AddComponent<FrontDoor>();
+            Destroy(gameObject);
+        }
+
+        void SaveProfile()
+        {
+            if (_sandbox == null)
+                ProfileStore.Save(_profile);
+        }
+
+        void RaiseSkill(string skill)
+        {
+            if (_sandbox != null)
+            {
+                LastMessage = "沙盒模式不记录生涯成长";
+                Refresh(false);
+                return;
+            }
+            if (_profile.Raise(skill))
+            {
+                LastMessage = Skills.Name(skill) + " 升到 " + Skills.Level(_profile.Skills, skill) + " 级，下一局生效";
+                SaveProfile();
+            }
+            _ui.Growth.Invalidate();
+            Refresh(true);
+        }
+
+        void OnApplicationQuit()
+        {
+            if (StartupError != null)
+                return;
+            SaveProfile();
+            if (_sim != null)
+                AutoSave();
+        }
+
+        public void ShowCareerBoard()
+        {
+            _shell = Shell.Career;
+            Refresh(true);
+        }
+
+        public void ShowBankBoard()
+        {
+            _shell = Shell.Bank;
+            Refresh(true);
+        }
+
+        public CommandResult RunBank(ICommand command)
+        {
+            _queue.Enqueue(command);
+            CommandResult result = _queue.Drain(_sim);
+            LastMessage = result.Message;
+            if (_sandbox == null && result.Ok && command is ResearchCommand research)
+            {
+                _stats.Researches++;
+                _profile.Researched.Add(research.Ticker);
+                _profile.Xp += 5;
+            }
+            if (result.Ok && command is ServeSentenceCommand)
+                Progress();
+            _ui.Bank.Invalidate();
+            _ui.Career.Invalidate();
+            Refresh(true);
+            return result;
+        }
+
+        public void ShowWatchBoard()
+        {
+            _shell = Shell.Watch;
+            Refresh(true);
+        }
+
+        public void AddWatchGroupForTest()
+        {
+            _prefs.AddGroup(_prefs.NextGroupName());
+            _prefs.Save();
+            Refresh(true);
+        }
+
+        public void ToggleStarForTest()
+        {
+            _prefs.ToggleWatch(_sim.ActiveTicker);
+            _prefs.Save();
+            LastMessage = _prefs.Watching(_sim.ActiveTicker) ? "已加入自选" : "已移出自选";
+            Refresh(false);
+        }
+
+        public void SetShowAttention(bool visible)
+        {
+            _prefs.ShowAttention = visible;
+            _prefs.Save();
+            Refresh(true);
+        }
+
+        public void ApplyDailyChartPrefs(int window, bool showPrevClose)
+        {
+            if (window <= 60)
+                window = 60;
+            else if (window <= 90)
+                window = 90;
+            else
+                window = 120;
+            _prefs.DailyWindow = window;
+            _prefs.ShowPrevClose = showPrevClose;
+            _prefs.Save();
+            _ui.ApplyLive(_prefs);
+            Refresh(true);
+        }
+
+        CommandResult Submit(Side side, bool shortSale = false)
+        {
+            if (!int.TryParse(_ui.QuantityText, out int quantity))
+            {
+                LastMessage = "数量不是整数";
+                Refresh(false);
+                return CommandResult.Fail(LastMessage);
+            }
+
+            if (side == Side.Sell && (shortSale ? _sim.Account.Position.Quantity > 0
+                : quantity > _sim.Account.Position.AvailableToSell))
+            {
+                LastMessage = shortSale ? "仍有多头持仓" : "可卖数量不足，卖出不会自动开空";
+                Refresh(false);
+                return CommandResult.Fail(LastMessage);
+            }
+            long limitUnits = 0;
+            if (!_ui.IsMarket && (!TryParseYuan(_ui.LimitText, out limitUnits) || limitUnits <= 0))
+            {
+                LastMessage = "限价格式应为 12.34";
+                Refresh(false);
+                return CommandResult.Fail(LastMessage);
+            }
+
+            var command = new PlaceOrderCommand(side, _ui.IsMarket ? OrderType.Market : OrderType.Limit, quantity, limitUnits);
+            _queue.Enqueue(command);
+            CommandResult result = _queue.Drain(_sim);
+            LastMessage = result.Message;
+            Refresh(true);
+            return result;
+        }
+
+        void StepQuantity(int delta)
+        {
+            int.TryParse(_ui.QuantityText, out int quantity);
+            int lot = _sim.Rules.LotSize;
+            quantity += delta;
+            if (quantity < 0)
+                quantity = 0;
+            quantity = quantity / lot * lot;
+            _ui.QuantityText = quantity.ToString();
+            Refresh(false);
+        }
+
+        void SetQuantityFraction(int divisor)
+        {
+            if (divisor < 1)
+                divisor = 1;
+            SetQuantityBps(10000 / divisor);
+        }
+
+        void SetQuantityBps(int bps)
+        {
+            if (bps < 1)
+                bps = 1;
+            if (bps > 10000)
+                bps = 10000;
+            int lot = _sim.Rules.LotSize;
+            int shares = (int)((long)MaxBuyShares() * bps / 10000L) / lot * lot;
+            _ui.QuantityText = shares.ToString();
+            Refresh(false);
+        }
+
+        /// <summary>合规技能：告诉你平静几天能降一档。</summary>
+        string ComplianceHint()
+        {
+            if (Skills.Level(_sim.SkillLevels, Skills.Compliance) < 1 || _sim.Regulation == null || _sim.Imprisoned)
+                return "";
+            RegulationRules rules = _sim.Regulation.Rules;
+            int attention = _sim.Regulation.Attention;
+            int[] steps = { rules.InvestigationAttention, rules.ShortRestrictedAttention, rules.InquiryAttention, rules.WindowGuidanceAttention };
+            for (int i = 0; i < steps.Length; i++)
+            {
+                if (attention < steps[i])
+                    continue;
+                int decay = Mathf.Max(1, rules.CalmDecay);
+                int days = (attention - steps[i]) / decay + 1;
+                return " · 平静 " + days + " 天可降到 " + steps[i] + " 以下";
+            }
+            return "";
+        }
+
+        /// <summary>做空进阶：你的空单占流通盘多少。</summary>
+        string ShortHint(Book book)
+        {
+            if (Skills.Level(_sim.SkillLevels, Skills.ShortCraft) < 1 || book == null || book.Ticker != _sim.ActiveTicker)
+                return "";
+            int shortShares = -_sim.Account.Position.Quantity;
+            if (shortShares <= 0 || book.FloatShares <= 0)
+                return "\n空头：你没有空单。";
+            long bps = shortShares * 10000L / book.FloatShares;
+            string line = "\n空头：你的空单占流通盘 " + (bps / 100) + "." + (bps % 100).ToString("00") + "%";
+            if (book.Rules.Id == "dongfang" && _sim.Regulation != null)
+                line += "（超过 " + (_sim.Regulation.Rules.LargeShortBps / 100) + "% 会被重点关注）";
+            return line;
+        }
+
+        /// <summary>新成交记进图鉴和本局统计。</summary>
+        void TrackFills()
+        {
+            int fills = _sim.TodayFills.Count;
+            if (fills < _seenFills)
+                _seenFills = 0;
+            if (fills == _seenFills)
+                return;
+            _stats.Fills += fills - _seenFills;
+            _seenFills = fills;
+            _stats.TradedExchanges.Add(_sim.Rules.Id);
+            if (_sandbox != null)
+                return;
+            _profile.Exchanges.Add(_sim.Rules.Id);
+            Book book = _sim.FindBook(_sim.ActiveTicker);
+            if (book != null)
+                _profile.Sectors.Add(book.Rules.Id + "/" + book.Sector);
+        }
+
+        string CompanyText(Book book)
+        {
+            if (book == null)
+                return "";
+            var text = new StringBuilder();
+            string story = _sim.StoryTitle(book.Ticker);
+            if (story.Length > 0)
+                text.Append("主线：").Append(story).Append('\n');
+            for (int i = 0; i < book.People.Count; i++)
+            {
+                Executive person = book.People[i];
+                text.Append(person.Position).Append("  ").Append(person.Name).Append("  诚信 ");
+                text.Append(person.TryGetIntegrity(out int integrity) ? integrity.ToString() : "未知");
+                text.Append('\n');
+            }
+            if (book.Board == "coin")
+                text.Append("加密项目没有季报，调研看的是链上资金和合理价。\n");
+            else if (book.Board == "future")
+                text.Append("大宗商品没有季报，调研看的是库存、天气和合理价。\n");
+            text.Append(GameSimulation.Describe(book));
+            text.Append(ShortHint(book));
+            return text.ToString();
+        }
+
+        bool _briefing;
+        NewsEvent _lastNotice;
+        int _briefingDay = -1;
+
+        void CheckBriefing()
+        {
+            int day = _sim.Clock.TradingDayIndex;
+            bool morning = day != _briefingDay;
+            _briefingDay = day;
+            if (_sim.Inbox.Count == 0) return;
+            var latest = _sim.Inbox[_sim.Inbox.Count - 1];
+            if (_lastNotice != latest)
+            {
+                _lastNotice = latest;
+                if (_sandbox == null && !string.IsNullOrEmpty(latest.ArchetypeId))
+                    _profile.NewsKinds.Add(latest.ArchetypeId);
+                if (latest.Major || latest.IsSocial || latest.Ticker == _sim.ActiveTicker)
+                    _briefing = true;
+            }
+            if (morning) _briefing = true;
+        }
+
+        const string TipKey = "stocksim.tip.";
+        const string TipsOffKey = "stocksim.tips.off";
+
+        /// <summary>按当前页面和局面挑一条还没看过的提示。一次只显示一条。</summary>
+        Shell _tipShell;
+        void UpdateTips()
+        {
+            if (_tipShell != _shell)
+            {
+                _tipShell = _shell;
+                _tipShowing = null;
+                _ui.HideTip();
+            }
+            if (_shell == Shell.Help || _shell == Shell.Settings || _shell == Shell.Journal) return;
+            if (_tipShowing != null || _help == null || PlayerPrefs.GetInt(TipsOffKey, 0) == 1)
+                return;
+            if (_shell == Shell.Market || _shell == Shell.Sector)
+                ShowTipOnce("market");
+            else if (_shell == Shell.Stock)
+            {
+                ShowTipOnce("stock");
+                ShowTipOnce("order");
+                if (_sim.TodayFills.Count > 0)
+                    ShowTipOnce("fill");
+            }
+            else if (_shell == Shell.Bank)
+                ShowTipOnce("bank");
+            else if (_shell == Shell.Career)
+                ShowTipOnce("career");
+            else if (_shell == Shell.Saves)
+                ShowTipOnce("saves");
+            if (_sim.Phase == SessionPhase.Review)
+                ShowTipOnce("review");
+            if (_sim.Inbox.Count > 0)
+                ShowTipOnce("news");
+            if (_sim.Regulation != null && _sim.Regulation.Attention > 0)
+                ShowTipOnce("regulation");
+        }
+
+        void ShowTipOnce(string id)
+        {
+            if (_tipShowing != null || PlayerPrefs.GetInt(TipKey + id, 0) == 1)
+                return;
+            HelpTip tip = _help.Tip(id);
+            if (tip == null)
+                return;
+            _tipShowing = id;
+            _ui.ShowTip(tip.Title, tip.Text);
+        }
+
+        void DismissTip(bool all)
+        {
+            if (_tipShowing != null)
+                PlayerPrefs.SetInt(TipKey + _tipShowing, 1);
+            if (all)
+                PlayerPrefs.SetInt(TipsOffKey, 1);
+            PlayerPrefs.Save();
+            _tipShowing = null;
+            _ui.HideTip();
+            Refresh(false);
+        }
+
+        void ResetTips()
+        {
+            for (int i = 0; i < _help.Tips.Count; i++)
+                PlayerPrefs.DeleteKey(TipKey + _help.Tips[i].Id);
+            PlayerPrefs.DeleteKey(TipsOffKey);
+            PlayerPrefs.Save();
+            LastMessage = "提示会重新出现";
+            Refresh(false);
+        }
+
+        void PaintShell()
+        {
+            IReadOnlyList<Book> books = _sim.Books;
+            if (_shell == Shell.Market)
+                _ui.ShowMarket(books, _browseExchange, _prefs.SectorColumns, _prefs.PreviewCount);
+            else if (_shell == Shell.Sector)
+                _ui.ShowSector(books, _browseExchange, _openSector);
+            else if (_shell == Shell.Watch)
+                _ui.ShowWatch(books, _prefs);
+            else if (_shell == Shell.Settings)
+                _ui.ShowSettings();
+            else if (_shell == Shell.Bank)
+                _ui.ShowBank(_sim, (bank, kind) => RunBank(new OpenBankCardCommand(bank, kind)), (bank, kind) => RunBank(new UseBankCardCommand(bank, kind)), () => RunBank(new EmigrateCommand()));
+            else if (_shell == Shell.Career)
+                _ui.ShowCareer(_sim, command => RunBank(command));
+            else if (_shell == Shell.Saves)
+            {
+                if (!_savesPainted)
+                    _ui.ShowSaves(SaveTo, LoadFrom, SaveAndReturn);
+                _savesPainted = true;
+            }
+            else if (_shell == Shell.Help)
+                _ui.ShowHelp(_help, ResetTips);
+            else if (_shell == Shell.Journal)
+                _ui.ShowJournal(_sim, command => RunBank(command));
+            else if (_shell == Shell.News)
+                _ui.ShowNews(_sim, Skills.Level(_sim.SkillLevels, Skills.Feel), ticker => OpenStock(ticker));
+            else if (_shell == Shell.Growth)
+                _ui.ShowGrowth(_profile, _sim.SkillLevels, _achievementText, _endingText, _newsKinds, _sectorCount, RaiseSkill);
+            else
+                _ui.ShowStock();
+            _ui.SetShortEnabled(_sim.Rules.AllowShort, _sim.Rules.CanRoll);
+            _ui.SetStarred(_prefs.Watching(_sim.ActiveTicker));
+        }
+
+        int MaxBuyShares()
+        {
+            int lot = Math.Max(1, _sim.Rules.LotSize);
+            Money last = _sim.Market.Prices.Last;
+            long basis = last.Units;
+            if (!_ui.IsMarket && !TryParseYuan(_ui.LimitText, out basis)) return 0;
+            long budget = _sim.Account.Spendable.Units;
+            if (basis <= 0 || budget <= 0) return 0;
+            int low = 0, high = (int)Math.Min(int.MaxValue / lot, budget / basis / lot);
+            while (low < high)
+            {
+                int mid = low + (int)(((long)high - low + 1) / 2);
+                int quantity = mid * lot;
+                Money price = _ui.IsMarket ? OrderExecutor.MarketFillPrice(last, Side.Buy, quantity, _sim.Rules,
+                    _sim.Market.Prices.LimitUpPrice, _sim.Market.Prices.LimitDownPrice) : Money.FromUnits(basis);
+                if (price.Units <= budget / quantity && (price * quantity + _sim.TradeFee(price * quantity, Side.Buy)).Units <= budget)
+                    low = mid;
+                else
+                    high = mid - 1;
+            }
+            return low * lot;
+        }
+
+        void PreviewTicket(StockSim.Core.Position position)
+        {
+            int lot = _sim.Rules.LotSize;
+            Money last = _sim.Market.Prices.Last;
+            string text = "每手 " + lot + "    /    现金可买 " + MaxBuyShares() + "    /    可卖 " + position.AvailableToSell;
+            long price = last.Units;
+            bool valid = int.TryParse(_ui.QuantityText, out int qty) && qty > 0 && qty % lot == 0;
+            if (!valid) text += "\n请输入 " + lot + " 的正整数倍。";
+            else if (!_ui.IsMarket && (!TryParseYuan(_ui.LimitText, out price) || price <= 0))
+                text += "\n请填写有效的委托价格。";
+            else
+            {
+                if (_ui.IsMarket)
+                    price = OrderExecutor.MarketFillPrice(last, Side.Buy, qty, _sim.Rules,
+                        _sim.Market.Prices.LimitUpPrice, _sim.Market.Prices.LimitDownPrice).Units;
+                if (price > 0 && price <= long.MaxValue / qty / 1000)
+                {
+                    Money amount = Money.FromUnits(price * qty);
+                    text += "\n预计买入金额  " + amount.ToYuanString() + "    费用  " + _sim.TradeFee(amount, Side.Buy).ToYuanString();
+                }
+                else text += "\n委托金额超出范围";
+            }
+            _ui.SetOrderInfo(lot, text, position.AvailableToSell > 0, position.Quantity <= 0 && _sim.Rules.AllowShort, position.Quantity < 0);
+        }
+
+        void CancelNewest()
+        {
+            if (_sim.OpenOrders.Count == 0)
+            {
+                LastMessage = "没有未成交委托";
+                Refresh(false);
+                return;
+            }
+            int id = _sim.OpenOrders[_sim.OpenOrders.Count - 1].Id;
+            _queue.Enqueue(new CancelOrderCommand(id));
+            LastMessage = _queue.Drain(_sim).Message;
+            Refresh(true);
+        }
+
+        void SkipToNextEvent()
+        {
+            bool ok = _sim.AdvanceToNextEvent();
+            LastMessage = ok ? "已快进到下一个事件" : "后面没有事件了";
+            _speed = ok ? 1 : _speed;
+            _accumulator = 0f;
+            // 主动跳到新闻，就当场看，不等明天早报。
+            CheckBriefing();
+            _briefing = ok;
+            Refresh(true);
+        }
+
+        void SkipToNextOpen()
+        {
+            bool ok = _sim.AdvanceToNextOpen();
+            LastMessage = ok ? "已到下一次开盘" : "无法前进";
+            _speed = 0;
+            _accumulator = 0f;
+            _priceSeeded = false;
+            Refresh(true);
+        }
+
+        void SetSpeed(int speed)
+        {
+            if (speed > 1 && _prefs.ForceEventSpeed && _sim.ShouldForceNormalSpeed)
+                speed = 1;
+            _speed = speed;
+            Refresh(false);
+        }
+
+        void SetChart(bool minute)
+        {
+            _minuteChart = minute;
+            _ui.SetChartMode(minute);
+            Refresh(true);
+        }
+
+        void Refresh(bool redrawChart)
+        {
+            _paintedBars = _sim.TodayMinutes.Count;
+            _paintedPhase = _sim.Phase;
+            if (redrawChart)
+                PaintShell();
+            Money last = _sim.Market.Prices.Last;
+            Money prev = _sim.Market.Prices.PreviousClose;
+            long diff = last.Units - prev.Units;
+            DayRange(out Money high, out Money low);
+
+            _ui.SetClock(_sim.Clock.Date.ToString(), _sim.Clock.TimeText);
+            _ui.SetQuote(last, diff, prev.Units, prev, high, low, _sim.Market.Prices.LimitUpPrice, _sim.Market.Prices.LimitDownPrice);
+
+            if (!_priceSeeded)
+            {
+                _ui.LimitText = last.ToYuanString();
+                _priceSeeded = true;
+            }
+
+            StockSim.Core.Position position = _sim.Account.Position;
+            Money equity = _sim.Equity();
+            _ui.SetAccount(_sim.Account.Cash, _sim.Account.Spendable, equity);
+            _ui.SetPosition(position.Quantity, position.AvailableToSell, position.AverageCost, position.UnrealizedPnl(last));
+            _ui.SetLists(OrderText(), FillText());
+            if (_shell == Shell.Stock) PreviewTicket(position);
+            CheckBriefing();
+            int displayedSpeed = PausedByPage ? 0 : _speed;
+            _ui.SetSpeed(displayedSpeed, _prefs.ForceEventSpeed && _sim.ShouldForceNormalSpeed && displayedSpeed > 1);
+            _ui.SetDebug(_debug, _debug
+                ? "调试  F1 关闭\n种子  " + _sim.Seed + "\n交易日 " + _sim.Clock.TradingDayIndex
+                    + "  " + _sim.Clock.Date + "  " + _sim.Clock.TimeText
+                    + "\n阶段  " + _sim.Phase + "    速度  " + _speed + "x\n最新  " + last.Units + "    昨收  " + prev.Units
+                : "");
+
+            string speedName = displayedSpeed == 0 ? "暂停" : (displayedSpeed + "x");
+            if (_sim.IsHalted)
+                speedName = "熔断";
+            else if (_sim.Phase == SessionPhase.Review)
+                speedName = "收盘";
+            else if (_prefs.ForceEventSpeed && _sim.ShouldForceNormalSpeed && displayedSpeed > 1)
+                speedName = "1x（事件附近限速）";
+            long profit = equity.Units - _sim.StartingCash.Units;
+            string mentor = _sim.Chapter != null ? _sim.Chapter.Title + "   第 " + _sim.RunDay + "/" + _sim.Chapter.Days + " 天" : _sim.GoalProfit.Units > 0 && profit >= _sim.GoalProfit.Units
+                ? "导师：这单可以转正"
+                : "导师任务：账户再涨" + Money.FromUnits(_sim.GoalProfit.Units - profit).ToYuanString();
+            string who = _sim.Banking.Resident ? _sim.Banking.Label(_sim.BankBook) + "    " : "";
+            _ui.SetStatus(who + "全市场 " + Percent(AverageChangeBps()) + "    " + mentor + "    " + speedName + (string.IsNullOrEmpty(LastMessage) ? "" : "    " + LastMessage));
+            _ui.SetAttentionVisible(_prefs.ShowAttention && _sim.Regulation != null);
+            _ui.SetReport(_sim.ActiveEarnings);
+            CareerText = CareerLine();
+            Book active = _sim.FindBook(_sim.ActiveTicker);
+            bool canResearch = active != null && _sim.Clock.TradingDayIndex - active.ResearchDay >= GameSimulation.ResearchCooldownDays;
+            _ui.SetCompany(CompanyText(active), "调研（" + _sim.ResearchFee.ToYuanString() + " 元）", canResearch);
+            _ui.SetCareer(CareerText);
+            if (_sim.Regulation != null)
+                _ui.SetAttention(_sim.Regulation.Attention, (_sim.Imprisoned ? "入狱" : _sim.Regulation.StageLabel) + ComplianceHint());
+            else
+                _ui.SetAttention(0, "");
+
+            bool pressing = _ending == null && string.IsNullOrEmpty(_sim.RegulationNotice)
+                && string.IsNullOrEmpty(_sim.CareerNotice) && !_prefs.MuteNews && _briefing && _sim.Inbox.Count > 0;
+            _ui.SetPress(_sim, _intro, pressing, Skills.Level(_sim.SkillLevels, Skills.Feel));
+            if (_ending != null)
+                _ui.SetAlert(true, EndingText());
+            else if (!string.IsNullOrEmpty(_sim.RegulationNotice))
+                _ui.SetAlert(true, _sim.RegulationNotice);
+            else if (!string.IsNullOrEmpty(_sim.CareerNotice))
+                _ui.SetAlert(true, _sim.CareerNotice);
+            else
+                _ui.SetAlert(false, "");
+            _ui.SetUnreadNews(_prefs.MuteNews ? 0 : _sim.Inbox.Count);
+            if (_prefs.MuteNews && _sim.Inbox.Count > 0)
+                _sim.AcknowledgeInbox();
+            UpdateTips();
+            TrackFills();
+            _ui.SetEfficiency(Skills.Level(_sim.SkillLevels, Skills.Efficiency));
+
+            if (_sim.Phase == SessionPhase.Review)
+            {
+                _minuteChart = true;
+                _ui.SetChartMode(true);
+                DayReview review = _sim.BuildReview();
+                var body = new StringBuilder();
+                body.Append("收盘  ");
+                body.Append(review.Day.Close.ToYuanString());
+                body.Append("\n");
+                if (review.Outcomes.Count == 0)
+                    body.Append("今天没有成交。\n");
+                for (int i = 0; i < review.Outcomes.Count; i++)
+                {
+                    body.Append(review.Outcomes[i].Text);
+                    body.Append('\n');
+                }
+                body.Append("合计 ");
+                body.Append(review.TotalHoldToClosePnl.ToSignedYuanString());
+                if (_sim.Chapter != null)
+                {
+                    Scenario ch = _sim.Chapter;
+                    body.Append("\n\n").Append(ch.Title).Append("    ").Append(_sim.RunDay).Append(" / ").Append(ch.Days).Append(" 天");
+                    body.Append("\n考核净值 ").Append(_sim.ChapterEquity.ToYuanString()).Append(" 元    目标 ").Append(ch.Target).Append("%");
+                    body.Append("\n累计成交 ").Append(_sim.Trades.Count).Append(" 笔    调查 ").Append(_sim.Verdict.HasValue ? "已提交" : "未提交");
+                    if (_sim.Finished)
+                        body.Append("\n\n").Append(_sim.ReachedTarget ? "达成目标    " + ch.Win : "未达目标    " + ch.Loss);
+                }
+                _ui.SetReview(true, body.ToString(), _sim.Finished);
+            }
+            else
+            {
+                _ui.SetReview(false, "");
+            }
+
+            if (_shell != Shell.Stock)
+                return;
+            if (!redrawChart)
+                return;
+
+            var series = new List<Candle>();
+            var markers = new List<ChartMarker>();
+            if (_minuteChart)
+            {
+                for (int i = 0; i < _sim.TodayMinutes.Count; i++)
+                    series.Add(_sim.TodayMinutes[i]);
+                for (int i = 0; i < _sim.TodayFills.Count; i++)
+                {
+                    Fill fill = _sim.TodayFills[i];
+                    if (fill.Ticker != _sim.ActiveTicker) continue;
+                    markers.Add(new ChartMarker
+                    {
+                        Key = fill.MinuteOfDay,
+                        PriceUnits = fill.Price.Units,
+                        Buy = fill.Side == Side.Buy
+                    });
+                }
+            }
+            else
+            {
+                for (int i = 0; i < _sim.DailyHistory.Count; i++)
+                    series.Add(_sim.DailyHistory[i]);
+                if (_sim.TodayMinutes.Count > 0)
+                    series.Add(CandleSeries.Aggregate(_sim.TodayMinutes, _sim.Clock.TradingDayIndex));
+            }
+            NewsEvent related = null;
+            foreach (NewsEvent item in _sim.NewsTape)
+            {
+                if (!NewsDispatcher.Targets(item, active)) continue;
+                if (_minuteChart && item.TradingDayIndex != _sim.Clock.TradingDayIndex) continue;
+                related = item;
+                markers.Add(new ChartMarker {
+                    Key = _minuteChart ? item.MinuteOfDay : item.TradingDayIndex,
+                    Headline = item.Headline
+                });
+            }
+            _ui.SetRelated(related);
+            int window = _minuteChart ? 240 : _prefs.DailyWindow;
+            _ui.Chart.SetWindow(window, _prefs.ShowPrevClose);
+            _ui.Chart.SetSeries(series, markers, _minuteChart, prev.Units, last.Units);
+            CheckPriceAlert(last);
+        }
+
+        void CheckPriceAlert(Money last)
+        {
+            if (_prefs.AlertAboveUnits <= 0 && _prefs.AlertBelowUnits <= 0)
+                return;
+            if (_prefs.AlertAboveUnits > 0 && last.Units >= _prefs.AlertAboveUnits)
+            {
+                LastMessage = "到价提醒：涨过 " + Money.FromUnits(_prefs.AlertAboveUnits).ToYuanString();
+                _prefs.AlertAboveUnits = 0;
+                _prefs.Save();
+            }
+            else if (_prefs.AlertBelowUnits > 0 && last.Units <= _prefs.AlertBelowUnits)
+            {
+                LastMessage = "到价提醒：跌破 " + Money.FromUnits(_prefs.AlertBelowUnits).ToYuanString();
+                _prefs.AlertBelowUnits = 0;
+                _prefs.Save();
+            }
+        }
+
+        void DayRange(out Money high, out Money low)
+        {
+            if (_sim.TodayMinutes.Count == 0)
+            {
+                high = _sim.Market.Prices.Last;
+                low = _sim.Market.Prices.Last;
+                return;
+            }
+            high = _sim.TodayMinutes[0].High;
+            low = _sim.TodayMinutes[0].Low;
+            for (int i = 1; i < _sim.TodayMinutes.Count; i++)
+            {
+                if (_sim.TodayMinutes[i].High.Units > high.Units)
+                    high = _sim.TodayMinutes[i].High;
+                if (_sim.TodayMinutes[i].Low.Units < low.Units)
+                    low = _sim.TodayMinutes[i].Low;
+            }
+        }
+
+        string OrderText()
+        {
+            if (_sim.OpenOrders.Count == 0)
+                return "没有未成交委托";
+            var text = new StringBuilder();
+            for (int i = 0; i < _sim.OpenOrders.Count; i++)
+            {
+                Order order = _sim.OpenOrders[i];
+                text.Append(order.Side == Side.Buy ? "买 " : "卖 ");
+                text.Append(order.Quantity);
+                text.Append(" @ ");
+                text.Append(order.LimitPrice.ToYuanString());
+                text.Append('\n');
+            }
+            return text.ToString();
+        }
+
+        string FillText()
+        {
+            if (_sim.TodayFills.Count == 0)
+                return "今天还没有成交";
+            var text = new StringBuilder();
+            int start = Mathf.Max(0, _sim.TodayFills.Count - 4);
+            for (int i = start; i < _sim.TodayFills.Count; i++)
+            {
+                Fill fill = _sim.TodayFills[i];
+                text.Append(fill.Ticker).Append("  ");
+                text.Append(fill.Side == Side.Buy ? "买 " : "卖 ");
+                text.Append(fill.Quantity);
+                text.Append(" @ ");
+                text.Append(fill.Price.ToYuanString());
+                text.Append('\n');
+            }
+            return text.ToString();
+        }
+
+        string CareerLine()
+        {
+            if (_sim.Career == null)
+                return "信用 A";
+            string text = "信用 " + _sim.Career.Credit;
+            if (_sim.Career.Bankrupt)
+                text += "  破产";
+            if (_sim.Career.Imprisoned)
+                text += "  服刑" + _sim.Career.RemainingSentenceDays + "日";
+            if (_sim.Career.CurrentLesson != null)
+                text += "  " + _sim.Career.CurrentLesson.Text;
+            return text;
+        }
+
+        public void RunBankruptcyForTest()
+        {
+            _sim.Account.Cash = Money.Zero;
+            _sim.Account.ReservedCash = Money.Zero;
+            _sim.Account.Position.Quantity = 0;
+            _sim.Account.Position.LockedToday = 0;
+            _sim.Account.Position.ReservedSell = 0;
+            _sim.Account.Position.CostUnits = 0;
+            _sim.Account.Position.MarginUnits = 0;
+            _sim.RunToReview();
+            _speed = 0;
+            Refresh(true);
+        }
+
+        static bool TryParseYuan(string text, out long units)
+        {
+            units = 0;
+            if (string.IsNullOrEmpty(text))
+                return false;
+            string trimmed = text.Trim();
+            string[] parts = trimmed.Split('.');
+            if (parts.Length > 2 || !long.TryParse(parts[0], out long yuan) || yuan < 0 || yuan > 100000000)
+                return false;
+            long fen = 0;
+            if (parts.Length == 2)
+            {
+                string frac = parts[1];
+                if (frac.Length > 2)
+                    frac = frac.Substring(0, 2);
+                while (frac.Length < 2)
+                    frac += "0";
+                if (!long.TryParse(frac, out fen) || fen < 0)
+                    return false;
+            }
+            units = yuan * Money.UnitsPerYuan + fen * Money.UnitsPerFen;
+            return true;
+        }
+    }
+}

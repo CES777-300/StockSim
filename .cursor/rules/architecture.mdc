@@ -1,0 +1,16 @@
+---
+description: 炒股模拟器的 Core 与 Unity 边界
+alwaysApply: true
+---
+
+# 架构
+
+- Core 程序集禁止引用 UnityEngine，必须是纯 C#，并且能做单元测试。
+- 金额一律用 Money（内部 long，单位 1/10000 元），禁止用 float 或 double 存储金额和价格。
+- 随机数只能来自 PcgRandom，禁止 UnityEngine.Random 和 System.Random。
+- 模拟按固定 Tick 推进，与帧率无关。倍速只改变每帧跑几个 Tick。
+- 玩家的下单和撤单必须封装成 ICommand，经 CommandQueue 进入 Core。
+- 交易所规则、公司、事件来自 Assets/_Project/Data 下的 JSON。
+- 成长系统以后只能提供信息和效率，不得修改成交、强平、监管规则。
+- Unity 层只读 Core 状态、订阅结果、发送命令，不能自己改价格或账户。
+- 监管、人物、剧情、技能、模板新闻引擎留到对应里程碑，不要提前建空壳。

@@ -1,0 +1,55 @@
+{
+  "homeExchange": "dongfang",
+  "emigrateFeeUnits": 500000000,
+  "levels": [
+    { "rank": 1, "name": "普卡", "equityUnits": 0 },
+    { "rank": 2, "name": "金卡", "equityUnits": 3000000000 },
+    { "rank": 3, "name": "白金卡", "equityUnits": 10000000000 },
+    { "rank": 4, "name": "钛金卡", "equityUnits": 30000000000 },
+    { "rank": 5, "name": "钻石卡", "equityUnits": 80000000000 },
+    { "rank": 6, "name": "黑卡", "equityUnits": 200000000000 },
+    { "rank": 7, "name": "私行卡", "equityUnits": 500000000000 }
+  ],
+  "kinds": [
+    { "id": "savings", "name": "储蓄卡" },
+    { "id": "credit", "name": "信用卡" },
+    { "id": "stable", "name": "U卡" },
+    { "id": "custody", "name": "托管卡" }
+  ],
+  "banks": [
+    { "id": "jiangzuo", "name": "江左银行", "country": "dongfang", "countryName": "东方", "kinds": ["savings", "credit"], "ranks": [1, 2, 3, 4], "issueFeeUnits": 0, "commissionExtraBps": 0, "fxBps": 0, "note": "本国主账户" },
+    { "id": "linchuan", "name": "临川储蓄", "country": "dongfang", "countryName": "东方", "kinds": ["savings", "credit"], "ranks": [1, 2, 3, 4], "issueFeeUnits": 0, "commissionExtraBps": 0, "fxBps": 0, "note": "小镇存折" },
+    { "id": "qingpu", "name": "青浦信托", "country": "dongfang", "countryName": "东方", "kinds": ["credit", "savings"], "ranks": [2, 3, 4, 5], "issueFeeUnits": 50000000, "commissionExtraBps": 4, "fxBps": 0, "note": "国内授信" },
+    { "id": "yunxiu", "name": "云岫商业银行", "country": "dongfang", "countryName": "东方", "kinds": ["savings", "credit"], "ranks": [1, 2, 3, 4], "issueFeeUnits": 10000000, "commissionExtraBps": 2, "fxBps": 0, "note": "城商行" },
+    { "id": "bailu", "name": "白露清算", "country": "dongfang", "countryName": "东方", "kinds": ["savings", "credit"], "ranks": [1, 2, 3, 4], "issueFeeUnits": 0, "commissionExtraBps": 0, "fxBps": 0, "note": "清算行" },
+
+    { "id": "beian", "name": "北岸国民银行", "country": "xindalu", "countryName": "新大陆", "kinds": ["savings", "credit"], "ranks": [2, 3, 4, 5], "issueFeeUnits": 100000000, "commissionExtraBps": 12, "fxBps": 40, "note": "新大陆大行" },
+    { "id": "fengwan", "name": "枫湾信托", "country": "xindalu", "countryName": "新大陆", "kinds": ["credit", "custody"], "ranks": [3, 4, 5, 6], "issueFeeUnits": 80000000, "commissionExtraBps": 14, "fxBps": 40, "note": "授信与托管" },
+    { "id": "dengta", "name": "灯塔信贷", "country": "xindalu", "countryName": "新大陆", "kinds": ["credit", "savings"], "ranks": [1, 2, 3, 4], "issueFeeUnits": 20000000, "commissionExtraBps": 16, "fxBps": 50, "note": "小额信贷" },
+    { "id": "yinwan", "name": "银湾储蓄", "country": "xindalu", "countryName": "新大陆", "kinds": ["savings", "credit"], "ranks": [1, 2, 3, 4], "issueFeeUnits": 20000000, "commissionExtraBps": 10, "fxBps": 36, "note": "储蓄" },
+    { "id": "changdao", "name": "长岛清算", "country": "xindalu", "countryName": "新大陆", "kinds": ["savings", "stable"], "ranks": [2, 3, 4, 5], "issueFeeUnits": 40000000, "commissionExtraBps": 10, "fxBps": 36, "note": "清算，兼发 U 卡" },
+
+    { "id": "lanwan", "name": "澜湾银行", "country": "xiangjiang", "countryName": "香江", "kinds": ["savings", "credit"], "ranks": [2, 3, 4, 5], "issueFeeUnits": 80000000, "commissionExtraBps": 8, "fxBps": 28, "note": "香江大行" },
+    { "id": "weigang", "name": "维港储蓄", "country": "xiangjiang", "countryName": "香江", "kinds": ["savings", "credit"], "ranks": [1, 2, 3, 4], "issueFeeUnits": 10000000, "commissionExtraBps": 8, "fxBps": 30, "note": "储蓄" },
+    { "id": "chenggang", "name": "澄港汇兑", "country": "xiangjiang", "countryName": "香江", "kinds": ["savings", "stable"], "ranks": [2, 3, 4, 5], "issueFeeUnits": 30000000, "commissionExtraBps": 8, "fxBps": 24, "note": "汇兑，兼发 U 卡" },
+    { "id": "xinggang", "name": "星港财务", "country": "xiangjiang", "countryName": "香江", "kinds": ["credit", "stable"], "ranks": [3, 4, 5, 6], "issueFeeUnits": 40000000, "commissionExtraBps": 10, "fxBps": 32, "note": "财务公司" },
+    { "id": "qigang", "name": "栖港信托", "country": "xiangjiang", "countryName": "香江", "kinds": ["credit", "custody"], "ranks": [4, 5, 6, 7], "issueFeeUnits": 200000000, "commissionExtraBps": 6, "fxBps": 18, "note": "信托与托管" },
+
+    { "id": "xizhou", "name": "西洲联合银行", "country": "xizhou", "countryName": "西洲", "kinds": ["savings", "credit"], "ranks": [1, 2, 3, 4], "issueFeeUnits": 60000000, "commissionExtraBps": 14, "fxBps": 44, "note": "西洲还没有交易所" },
+    { "id": "xianglin", "name": "橡林信贷", "country": "xizhou", "countryName": "西洲", "kinds": ["credit", "savings"], "ranks": [2, 3, 4, 5], "issueFeeUnits": 20000000, "commissionExtraBps": 16, "fxBps": 48, "note": "信贷" },
+    { "id": "xuesong", "name": "雪松储蓄", "country": "xizhou", "countryName": "西洲", "kinds": ["savings", "credit"], "ranks": [1, 2, 3, 4], "issueFeeUnits": 10000000, "commissionExtraBps": 12, "fxBps": 44, "note": "储蓄" },
+    { "id": "gaodi", "name": "高地汇兑", "country": "xizhou", "countryName": "西洲", "kinds": ["savings", "stable"], "ranks": [2, 3, 4, 5], "issueFeeUnits": 30000000, "commissionExtraBps": 12, "fxBps": 40, "note": "汇兑，兼发 U 卡" },
+    { "id": "maitian", "name": "麦田金库", "country": "xizhou", "countryName": "西洲", "kinds": ["custody", "credit"], "ranks": [4, 5, 6, 7], "issueFeeUnits": 300000000, "commissionExtraBps": 8, "fxBps": 16, "note": "私人金库" },
+
+    { "id": "wuyu", "name": "雾域结算", "country": "", "countryName": "", "kinds": ["stable", "custody"], "ranks": [3, 4, 5, 6], "issueFeeUnits": 20000000, "commissionExtraBps": 30, "fxBps": 80, "note": "无注册地" },
+    { "id": "maodian", "name": "锚点金行", "country": "", "countryName": "", "kinds": ["stable", "custody"], "ranks": [3, 4, 5, 6], "issueFeeUnits": 20000000, "commissionExtraBps": 28, "fxBps": 76, "note": "无注册地" },
+    { "id": "yehang", "name": "夜航私人银行", "country": "", "countryName": "", "kinds": ["custody", "credit"], "ranks": [4, 5, 6, 7], "issueFeeUnits": 200000000, "commissionExtraBps": 8, "fxBps": 22, "note": "无注册地" },
+    { "id": "yanli", "name": "盐粒清算", "country": "", "countryName": "", "kinds": ["stable", "credit"], "ranks": [3, 4, 5, 6], "issueFeeUnits": 20000000, "commissionExtraBps": 32, "fxBps": 84, "note": "无注册地" },
+    { "id": "zhichuan", "name": "纸船托管", "country": "", "countryName": "", "kinds": ["custody", "stable"], "ranks": [4, 5, 6, 7], "issueFeeUnits": 150000000, "commissionExtraBps": 10, "fxBps": 20, "note": "无注册地" },
+    { "id": "huisheng", "name": "回声汇兑", "country": "", "countryName": "", "kinds": ["stable", "custody"], "ranks": [3, 4, 5, 6], "issueFeeUnits": 40000000, "commissionExtraBps": 24, "fxBps": 70, "note": "无注册地" },
+    { "id": "qianceng", "name": "浅层金库", "country": "", "countryName": "", "kinds": ["custody", "stable"], "ranks": [4, 5, 6, 7], "issueFeeUnits": 100000000, "commissionExtraBps": 12, "fxBps": 26, "note": "无注册地" },
+    { "id": "shalou", "name": "沙漏信用", "country": "", "countryName": "", "kinds": ["credit", "stable"], "ranks": [3, 4, 5, 6], "issueFeeUnits": 50000000, "commissionExtraBps": 20, "fxBps": 60, "note": "无注册地" },
+    { "id": "lianshang", "name": "链上保管", "country": "", "countryName": "", "kinds": ["stable", "custody"], "ranks": [3, 4, 5, 6], "issueFeeUnits": 20000000, "commissionExtraBps": 36, "fxBps": 90, "note": "无注册地" },
+    { "id": "guanhai", "name": "观海私行", "country": "", "countryName": "", "kinds": ["custody", "credit"], "ranks": [4, 5, 6, 7], "issueFeeUnits": 500000000, "commissionExtraBps": 6, "fxBps": 12, "note": "无注册地，大行托管" }
+  ]
+}

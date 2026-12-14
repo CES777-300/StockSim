@@ -1,0 +1,22 @@
+{
+  "id": "xindalu",
+  "name": "新大陆",
+  "lotSize": 1,
+  "limitBps": 0,
+  "circuitBreakerBps": 700,
+  "tickUnits": 100,
+  "tPlusDays": 0,
+  "allowShort": true,
+  "leverage": 1,
+  "commissionNumerator": 25,
+  "commissionDenominator": 100000,
+  "minCommissionUnits": 10000,
+  "stampNumerator": 0,
+  "stampDenominator": 10000,
+  "stampOnSellOnly": true,
+  "slippageLotsPerExtraTick": 1000,
+  "sessions": [
+    { "open": 570, "close": 690 },
+    { "open": 780, "close": 900 }
+  ]
+}

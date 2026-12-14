@@ -1,0 +1,18 @@
+{
+  "seed": 20260105,
+  "warmupDays": 90,
+  "startYear": 2026,
+  "startMonth": 1,
+  "startDay": 5,
+  "startingCashUnits": 1000000000,
+  "pullNumerator": 800,
+  "pullDenominator": 10000,
+  "noiseTicks": 6,
+  "wickTicks": 2,
+  "dailyDriftBps": 250,
+  "eventImpulseBps": 5000,
+  "baseVolume": 12000,
+  "impactNumerator": 10000,
+  "sellImpactMultiplier": 2,
+  "goalProfitUnits": 50000000
+}

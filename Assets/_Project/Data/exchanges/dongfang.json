@@ -1,0 +1,19 @@
+{
+  "id": "dongfang",
+  "name": "东方交易所",
+  "lotSize": 100,
+  "limitBps": 1000,
+  "allowShort": true,
+  "tickUnits": 100,
+  "commissionNumerator": 25,
+  "commissionDenominator": 100000,
+  "minCommissionUnits": 50000,
+  "stampNumerator": 5,
+  "stampDenominator": 10000,
+  "stampOnSellOnly": true,
+  "slippageLotsPerExtraTick": 10,
+  "sessions": [
+    { "open": 570, "close": 690 },
+    { "open": 780, "close": 900 }
+  ]
+}

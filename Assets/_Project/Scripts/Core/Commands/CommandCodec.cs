@@ -1,0 +1,186 @@
+using System;
+using System.Globalization;
+using System.Text;
+
+namespace StockSim.Core
+{
+    /// <summary>
+    /// 命令日志和 JSON 互转。存档只存种子和这份日志，读档时重放出同一局。
+    /// 新增 ICommand 时必须在这里登记，否则存档会丢掉这一步（测试会报出来）。
+    /// </summary>
+    public static class CommandCodec
+    {
+        public static string Encode(RecordedCommand entry)
+        {
+            var json = new StringBuilder();
+            json.Append("{\"d\":").Append(entry.Day.ToString(CultureInfo.InvariantCulture));
+            json.Append(",\"m\":").Append(entry.Minute.ToString(CultureInfo.InvariantCulture));
+            json.Append(",\"c\":").Append(entry.Completed ? "true" : "false");
+            json.Append(",\"t\":");
+            Str(json, Kind(entry.Command));
+            json.Append(",\"a\":[");
+            string[] args = Args(entry.Command);
+            for (int i = 0; i < args.Length; i++)
+            {
+                if (i > 0)
+                    json.Append(',');
+                Str(json, args[i]);
+            }
+            json.Append("]}");
+            return json.ToString();
+        }
+
+        public static RecordedCommand Decode(JsonValue item)
+        {
+            var args = item.Require("a").Array;
+            string Arg(int i) => args[i].AsString();
+            ICommand command;
+            switch (item.Require("t").AsString())
+            {
+                case "order":
+                    command = new PlaceOrderCommand(
+                        (Side)int.Parse(Arg(0), CultureInfo.InvariantCulture),
+                        (OrderType)int.Parse(Arg(1), CultureInfo.InvariantCulture),
+                        int.Parse(Arg(2), CultureInfo.InvariantCulture),
+                        long.Parse(Arg(3), CultureInfo.InvariantCulture));
+                    break;
+                case "cancel":
+                    command = new CancelOrderCommand(int.Parse(Arg(0), CultureInfo.InvariantCulture));
+                    break;
+                case "switch":
+                    command = new SwitchStockCommand(Arg(0));
+                    break;
+                case "roll":
+                    command = new RollContractCommand();
+                    break;
+                case "open_card":
+                    command = new OpenBankCardCommand(Arg(0), Arg(1));
+                    break;
+                case "use_card":
+                    command = new UseBankCardCommand(Arg(0), Arg(1));
+                    break;
+                case "emigrate":
+                    command = new EmigrateCommand();
+                    break;
+                case "verdict":
+                    command = new VerdictCommand(Arg(0) == "1");
+                    break;
+                case "shift":
+                    command = new ShiftCommand(Arg(0), int.Parse(Arg(1), CultureInfo.InvariantCulture));
+                    break;
+                case "take_job":
+                    command = new TakeJobCommand(Arg(0));
+                    break;
+                case "quit_job":
+                    command = new QuitJobCommand();
+                    break;
+                case "challenge":
+                    command = new StartChallengeCommand(Arg(0));
+                    break;
+                case "borrow":
+                    command = new BorrowCommand(long.Parse(Arg(0), CultureInfo.InvariantCulture));
+                    break;
+                case "repay":
+                    command = new RepayLoanCommand();
+                    break;
+                case "contest":
+                    command = new JoinContestCommand();
+                    break;
+                case "serve":
+                    command = new ServeSentenceCommand();
+                    break;
+                case "research":
+                    command = new ResearchCommand(Arg(0));
+                    break;
+                default:
+                    throw new FormatException("存档里有不认识的命令：" + item.Require("t").AsString());
+            }
+            return new RecordedCommand
+            {
+                Day = item.Require("d").AsInt(),
+                Minute = item.Require("m").AsInt(),
+                Completed = item.Has("c") && item.Require("c").AsBool(),
+                Command = command
+            };
+        }
+
+        static string Kind(ICommand command)
+        {
+            switch (command)
+            {
+                case PlaceOrderCommand _: return "order";
+                case CancelOrderCommand _: return "cancel";
+                case SwitchStockCommand _: return "switch";
+                case RollContractCommand _: return "roll";
+                case OpenBankCardCommand _: return "open_card";
+                case UseBankCardCommand _: return "use_card";
+                case EmigrateCommand _: return "emigrate";
+                case VerdictCommand _: return "verdict";
+                case ShiftCommand _: return "shift";
+                case TakeJobCommand _: return "take_job";
+                case QuitJobCommand _: return "quit_job";
+                case StartChallengeCommand _: return "challenge";
+                case BorrowCommand _: return "borrow";
+                case RepayLoanCommand _: return "repay";
+                case JoinContestCommand _: return "contest";
+                case ServeSentenceCommand _: return "serve";
+                case ResearchCommand _: return "research";
+                default:
+                    throw new NotSupportedException("CommandCodec 还没登记 " + command.GetType().Name);
+            }
+        }
+
+        static string[] Args(ICommand command)
+        {
+            switch (command)
+            {
+                case PlaceOrderCommand order:
+                    return new[] { Int((int)order.Side), Int((int)order.Type), Int(order.Quantity), order.LimitPriceUnits.ToString(CultureInfo.InvariantCulture) };
+                case CancelOrderCommand cancel:
+                    return new[] { Int(cancel.OrderId) };
+                case SwitchStockCommand sw:
+                    return new[] { sw.Ticker };
+                case OpenBankCardCommand open:
+                    return new[] { open.BankId, open.Kind };
+                case UseBankCardCommand use:
+                    return new[] { use.BankId, use.Kind };
+                case VerdictCommand vote: return new[] { vote.Confirmed ? "1" : "0" };
+                case ShiftCommand shift: return new[] { shift.JobId, Int(shift.Score) };
+                case TakeJobCommand job:
+                    return new[] { job.JobId };
+                case StartChallengeCommand challenge:
+                    return new[] { challenge.FirmId };
+                case ResearchCommand research:
+                    return new[] { research.Ticker };
+                case BorrowCommand borrow:
+                    return new[] { borrow.AmountUnits.ToString(CultureInfo.InvariantCulture) };
+                default:
+                    return new string[0];
+            }
+        }
+
+        static string Int(int value)
+        {
+            return value.ToString(CultureInfo.InvariantCulture);
+        }
+
+        public static void Str(StringBuilder json, string value)
+        {
+            json.Append('"');
+            if (value != null)
+            {
+                for (int i = 0; i < value.Length; i++)
+                {
+                    char c = value[i];
+                    if (c == '"' || c == '\\')
+                        json.Append('\\').Append(c);
+                    else if (c < 0x20)
+                        json.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
+                    else
+                        json.Append(c);
+                }
+            }
+            json.Append('"');
+        }
+    }
+}

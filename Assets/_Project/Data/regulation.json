@@ -1,0 +1,23 @@
+{
+  "id": "dongfang",
+  "name": "东方交易所",
+  "minAttention": 0,
+  "maxAttention": 100,
+  "windowGuidanceAttention": 30,
+  "inquiryAttention": 50,
+  "shortRestrictedAttention": 70,
+  "investigationAttention": 85,
+  "transferDelayDays": 2,
+  "countdownDays": 5,
+  "largeShortBps": 2000,
+  "shortQuotaNumerator": 1,
+  "shortQuotaDenominator": 2,
+  "freezeNumerator": 1,
+  "freezeDenominator": 2,
+  "scoreExemptBps": 200,
+  "scoreNumerator": 1,
+  "scoreDenominator": 20,
+  "supportMultiplier": 2,
+  "supportDivisor": 1,
+  "calmDecay": 8
+}

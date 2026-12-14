@@ -1,0 +1,36 @@
+{
+  "achievements": [
+    { "id": "first_fill", "name": "第一笔", "text": "完成第一笔成交。" },
+    { "id": "first_research", "name": "实地看过", "text": "第一次调研一家公司。" },
+    { "id": "ten_percent", "name": "小有斩获", "text": "总资产比开局多 10%。" },
+    { "id": "double", "name": "翻倍", "text": "总资产翻倍。" },
+    { "id": "million", "name": "百万", "text": "总资产到 100 万。" },
+    { "id": "ten_million", "name": "千万", "text": "总资产到 1000 万。" },
+    { "id": "five_exchanges", "name": "五湖四海", "text": "在五个交易所都成交过。" },
+    { "id": "foreign_card", "name": "境外通道", "text": "办下第一张外国银行的卡。" },
+    { "id": "emigrate", "name": "换个护照", "text": "移民。" },
+    { "id": "credit_card", "name": "先花明天的钱", "text": "第一次刷信用卡买股票。" },
+    { "id": "bankrupt", "name": "归零", "text": "第一次破产。失败也是内容。" },
+    { "id": "jailed", "name": "铁窗", "text": "第一次入狱。" },
+    { "id": "free_again", "name": "重见天日", "text": "刑满出狱。" },
+    { "id": "back_from_ruin", "name": "爬出来", "text": "破产之后总资产回到开局水平。" },
+    { "id": "prop_1", "name": "被选中的人", "text": "通过第一次自营考核。" },
+    { "id": "prop_all", "name": "席位", "text": "通过全部三级自营考核。" },
+    { "id": "contest_prize", "name": "领奖台", "text": "在实盘赛里拿到奖金。" },
+    { "id": "liquidated", "name": "保证金不足", "text": "被强平一次。" },
+    { "id": "loan_cleared", "name": "两清", "text": "借过钱，也还清了。" },
+    { "id": "one_year", "name": "满一年", "text": "在市场里待满 250 个交易日。" },
+    { "id": "watch_short", "name": "被盯上了", "text": "东方监管关注度到 30。" },
+    { "id": "shorted", "name": "逆风", "text": "第一次开空仓。" },
+    { "id": "museum_three", "name": "馆藏丰富", "text": "破产博物馆里有了三件展品。" }
+  ],
+  "endings": [
+    { "id": "freedom", "name": "财务自由", "text": "总资产过亿。你可以不再看盘了，但你大概还是会看。" },
+    { "id": "comeback", "name": "东山再起", "text": "破产或入狱之后，你把总资产做到了开局的两倍。临江雾桥读书会的人说他们早就知道。" },
+    { "id": "abroad", "name": "远走他乡", "text": "你换了护照，总资产过了千万。东方交易所的灯还亮着，只是不再为你亮。" },
+    { "id": "desk", "name": "自营交易员", "text": "三级考核全部通过，雾桥资本给了你一个正式席位。从此你用别人的钱，担自己的名声。" },
+    { "id": "ordinary", "name": "平凡的一生", "text": "五个年头过去，没有暴富，也没有倒下。这在市场里已经很少见了。" },
+    { "id": "iron_bars", "name": "铁窗", "text": "硬核模式下入狱，这一局到此为止。博物馆里多了一件展品。" },
+    { "id": "wiped_out", "name": "清盘", "text": "硬核模式下破产，这一局到此为止。下一次，止损提醒会更早出现在眼前。" }
+  ]
+}

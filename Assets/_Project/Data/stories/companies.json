@@ -1,0 +1,123 @@
+{
+  "storylines": [
+    {
+      "ticker": "LJ001",
+      "title": "临江精密的海外大单",
+      "beats": [
+        { "day": 4, "minute": 600, "delta": 300, "metric": "订单量", "metricSign": 1, "duration": 20, "major": false, "headline": "临江精密销售总监在雾桥展会上透露，正和一家海外机床集团洽谈长期供货。" },
+        { "day": 11, "minute": 650, "delta": 600, "metric": "订单量", "metricSign": 1, "duration": 40, "major": true, "headline": "临江精密公告签下三年期海外框架协议，首批订单相当于去年全年营收的三成。" },
+        { "day": 19, "minute": 840, "delta": -250, "metric": "产能", "metricSign": -1, "duration": 30, "major": false, "headline": "临江精密二号厂房赶工出现良率问题，部分订单被迫延期交付。" },
+        { "day": 33, "minute": 610, "delta": -500, "metric": "原料成本", "metricSign": 1, "duration": 45, "major": false, "headline": "临江精密主力钢材供应商提价一成五，框架协议价格却锁死三年。" },
+        { "day": 47, "minute": 800, "delta": 400, "metric": "产能", "metricSign": 1, "duration": 60, "major": false, "headline": "临江精密三号产线提前投产，总经理顾承川称交付问题已经解决。" },
+        { "day": 62, "minute": 870, "delta": -900, "metric": "市场情绪", "metricSign": -1, "duration": 20, "major": true, "headline": "有媒体发现临江精密的海外客户注册地址是一间空置写字楼，订单真实性遭到质疑。" },
+        { "day": 64, "minute": 620, "delta": 700, "metric": "市场情绪", "metricSign": 1, "duration": 20, "major": true, "headline": "临江精密召开说明会，展示海外客户的付款凭证和货运单据，称注册地址只是代理机构。" },
+        { "day": 90, "minute": 700, "delta": 500, "metric": "出口销量", "metricSign": 1, "duration": 60, "major": false, "headline": "临江精密首批出口设备验收合格，海外客户追加第二批订单。" }
+      ]
+    },
+    {
+      "ticker": "DF002",
+      "title": "江左银行的地产敞口",
+      "beats": [
+        { "day": 6, "minute": 620, "delta": -200, "metric": "不良率", "metricSign": 1, "duration": 30, "major": false, "headline": "江左银行在澄江的几家支行收紧了开发贷审批，内部通知要求重新评估地产客户。" },
+        { "day": 18, "minute": 720, "delta": -600, "metric": "不良率", "metricSign": 1, "duration": 60, "major": true, "headline": "一家大型地产商的商票逾期，江左银行是其主要贷款行之一，敞口未公开。" },
+        { "day": 21, "minute": 600, "delta": 300, "metric": "市场情绪", "metricSign": 1, "duration": 15, "major": false, "headline": "江左银行公告对该地产商的贷款有足额抵押，拨备覆盖率仍在监管线以上。" },
+        { "day": 40, "minute": 830, "delta": 500, "metric": "净息差", "metricSign": 1, "duration": 60, "major": false, "headline": "江左银行下调存款利率，净息差有望止跌回升。" },
+        { "day": 58, "minute": 660, "delta": -400, "metric": "市场情绪", "metricSign": -1, "duration": 20, "major": false, "headline": "传闻江左银行将配股补充资本，大股东态度不明。" },
+        { "day": 75, "minute": 610, "delta": 700, "metric": "市场估值", "metricSign": 1, "duration": 30, "major": true, "headline": "东方平准基金在季度披露中出现江左银行，持股比例位列前十。" }
+      ]
+    },
+    {
+      "ticker": "DF003",
+      "title": "青禾医药的三期临床",
+      "beats": [
+        { "day": 3, "minute": 640, "delta": 200, "metric": "市场情绪", "metricSign": 1, "duration": 20, "major": false, "headline": "青禾医药研发负责人在青浦学术会议上称，核心抗肿瘤新药三期入组已经完成。" },
+        { "day": 22, "minute": 900, "delta": -300, "metric": "研发费用", "metricSign": 1, "duration": 40, "major": false, "headline": "青禾医药追加三期临床预算，部分中心因患者脱落需要补充入组。" },
+        { "day": 36, "minute": 600, "delta": 1200, "metric": "新药销量", "metricSign": 1, "duration": 90, "major": true, "headline": "青禾医药新药三期达到主要终点，总生存期显著延长。" },
+        { "day": 44, "minute": 780, "delta": -800, "metric": "中标价", "metricSign": -1, "duration": 90, "major": true, "headline": "国家集采名单公布，青禾医药两款仿制药中标价平均下降七成。" },
+        { "day": 70, "minute": 650, "delta": 900, "metric": "授权收入价", "metricSign": 1, "duration": 60, "major": true, "headline": "青禾医药把新药的海外权益授权给一家跨国药企，首付款超出市场预期。" },
+        { "day": 96, "minute": 610, "delta": 400, "metric": "新药销量", "metricSign": 1, "duration": 60, "major": false, "headline": "青禾医药新药获批上市，首批产品已经发往二十家三甲医院。" }
+      ]
+    },
+    {
+      "ticker": "XB101",
+      "title": "星澜科技的流片之战",
+      "beats": [
+        { "day": 5, "minute": 610, "delta": 400, "metric": "市场情绪", "metricSign": 1, "duration": 20, "major": false, "headline": "星澜科技在雾桥发布新一代车规芯片，称性能对标海外主流产品。" },
+        { "day": 16, "minute": 860, "delta": -700, "metric": "晶圆产能", "metricSign": -1, "duration": 45, "major": true, "headline": "星澜科技首轮流片良率不足四成，代工厂要求重新排期。" },
+        { "day": 29, "minute": 700, "delta": -500, "metric": "市场情绪", "metricSign": -1, "duration": 20, "major": false, "headline": "星澜科技两名早期股东合计减持一成，减持价低于市价。" },
+        { "day": 43, "minute": 620, "delta": 1000, "metric": "晶圆产能", "metricSign": 1, "duration": 60, "major": true, "headline": "星澜科技第二轮流片良率提升到八成五，首家车企客户完成导入。" },
+        { "day": 61, "minute": 840, "delta": -900, "metric": "市场情绪", "metricSign": -1, "duration": 30, "major": true, "headline": "海外竞争对手起诉星澜科技侵犯三项专利，要求禁售相关芯片。" },
+        { "day": 85, "minute": 640, "delta": 800, "metric": "市场情绪", "metricSign": 1, "duration": 30, "major": true, "headline": "专利复审委员会宣告对手两项专利无效，星澜科技的禁售风险大幅降低。" }
+      ]
+    },
+    {
+      "ticker": "XB102",
+      "title": "北境锂业的盐湖",
+      "beats": [
+        { "day": 8, "minute": 630, "delta": 500, "metric": "产能", "metricSign": 1, "duration": 60, "major": false, "headline": "北境锂业宣布西岭盐湖提锂项目进入试生产。" },
+        { "day": 24, "minute": 760, "delta": -1000, "metric": "产品价", "metricSign": -1, "duration": 90, "major": true, "headline": "碳酸锂价格单月下跌三成，北境锂业的盐湖项目成本线被击穿。" },
+        { "day": 39, "minute": 610, "delta": -400, "metric": "开工率", "metricSign": -1, "duration": 30, "major": false, "headline": "北境锂业环保整改，西岭盐湖暂停部分卤水开采。" },
+        { "day": 55, "minute": 820, "delta": 600, "metric": "订单量", "metricSign": 1, "duration": 60, "major": false, "headline": "北境锂业与一家电池厂签下锁价长单，价格高于现货一成。" },
+        { "day": 80, "minute": 700, "delta": 900, "metric": "产品价", "metricSign": 1, "duration": 60, "major": true, "headline": "多家锂矿减产，碳酸锂价格反弹五成，北境锂业成本优势显现。" }
+      ]
+    },
+    {
+      "ticker": "US001",
+      "title": "北岸科技的人工智能押注",
+      "beats": [
+        { "day": 7, "minute": 600, "delta": 500, "metric": "订阅收入价", "metricSign": 1, "duration": 40, "major": false, "headline": "北岸科技发布企业级人工智能助手，按席位加价三成。" },
+        { "day": 20, "minute": 870, "delta": -600, "metric": "人力费用", "metricSign": 1, "duration": 60, "major": false, "headline": "北岸科技季度资本开支翻倍，数据中心建设拖累现金流。" },
+        { "day": 35, "minute": 640, "delta": 900, "metric": "订阅收入价", "metricSign": 1, "duration": 60, "major": true, "headline": "北岸科技披露人工智能助手已签下八百家企业客户，续约率超过九成。" },
+        { "day": 52, "minute": 800, "delta": -1100, "metric": "市场情绪", "metricSign": -1, "duration": 30, "major": true, "headline": "新大陆反垄断机构对北岸科技捆绑销售展开调查。" },
+        { "day": 77, "minute": 620, "delta": 600, "metric": "市场情绪", "metricSign": 1, "duration": 30, "major": false, "headline": "北岸科技与反垄断机构达成和解，同意拆分部分捆绑条款，罚款低于预期。" }
+      ]
+    },
+    {
+      "ticker": "US002",
+      "title": "河谷零售的门店收缩",
+      "beats": [
+        { "day": 9, "minute": 650, "delta": -400, "metric": "客流量", "metricSign": -1, "duration": 40, "major": false, "headline": "河谷零售节假日客流同比下滑一成二，线上份额被新平台蚕食。" },
+        { "day": 26, "minute": 610, "delta": 500, "metric": "租金费用", "metricSign": -1, "duration": 90, "major": true, "headline": "河谷零售宣布关闭三成亏损门店，预计每年节省大量租金。" },
+        { "day": 48, "minute": 830, "delta": -300, "metric": "管理费用", "metricSign": 1, "duration": 30, "major": false, "headline": "河谷零售支付关店遣散费，本季度利润承压。" },
+        { "day": 66, "minute": 700, "delta": 700, "metric": "市场估值", "metricSign": 1, "duration": 30, "major": true, "headline": "一家私募基金举牌河谷零售，持股超过一成，要求出售自有物业回馈股东。" },
+        { "day": 88, "minute": 640, "delta": 400, "metric": "客流量", "metricSign": 1, "duration": 60, "major": false, "headline": "河谷零售改造后的旗舰店客流回升两成，会员复购率创新高。" }
+      ]
+    },
+    {
+      "ticker": "HK001",
+      "title": "港湾地产的债务展期",
+      "beats": [
+        { "day": 5, "minute": 700, "delta": -500, "metric": "融资成本", "metricSign": 1, "duration": 60, "major": false, "headline": "港湾地产一笔美元债收益率飙升至两成，市场担心年底到期的债务。" },
+        { "day": 17, "minute": 620, "delta": -900, "metric": "市场情绪", "metricSign": -1, "duration": 30, "major": true, "headline": "港湾地产未能按时支付一笔票息，进入三十天宽限期。" },
+        { "day": 30, "minute": 800, "delta": 1200, "metric": "市场情绪", "metricSign": 1, "duration": 30, "major": true, "headline": "港湾地产在宽限期最后一天付清票息，并宣布出售澄港两座写字楼。" },
+        { "day": 49, "minute": 650, "delta": 500, "metric": "销售面积", "metricSign": 1, "duration": 60, "major": false, "headline": "香江推出楼市支持措施，港湾地产新盘周末售出八成。" },
+        { "day": 72, "minute": 610, "delta": -700, "metric": "融资成本", "metricSign": 1, "duration": 60, "major": false, "headline": "港湾地产提出债务展期方案，债权人要求更高利息。" },
+        { "day": 95, "minute": 780, "delta": 600, "metric": "市场情绪", "metricSign": 1, "duration": 30, "major": true, "headline": "港湾地产展期方案获九成债权人同意，违约风险解除。" }
+      ]
+    },
+    {
+      "ticker": "CC001",
+      "title": "链上金币的升级之年",
+      "beats": [
+        { "day": 4, "minute": 620, "delta": 600, "metric": "链上活跃度", "metricSign": 1, "duration": 30, "major": false, "headline": "链上数据显示，链上金币测试网升级后交易笔数翻倍，核心开发者确认主网日期。" },
+        { "day": 14, "minute": 850, "delta": -1500, "metric": "链上资金", "metricSign": -1, "duration": 20, "major": true, "headline": "链上金币生态里最大的借贷协议遭黑客攻击，资金费率当晚跌到负值。" },
+        { "day": 27, "minute": 640, "delta": 2000, "metric": "链上活跃度", "metricSign": 1, "duration": 60, "major": true, "headline": "链上金币主网升级顺利完成，链上手续费下降九成，现货基金申购量创新高。" },
+        { "day": 41, "minute": 700, "delta": -1200, "metric": "资金费率", "metricSign": 1, "duration": 20, "major": true, "headline": "链上金币多头杠杆堆积到历史高位，资金费率连续一周超过千分之一。" },
+        { "day": 60, "minute": 600, "delta": -1800, "metric": "流通量", "metricSign": 1, "duration": 30, "major": true, "headline": "链上金币基金会钱包向交易平台转入大额代币，链上分析师怀疑要大规模抛售。" },
+        { "day": 63, "minute": 900, "delta": 1000, "metric": "链上资金", "metricSign": 1, "duration": 30, "major": false, "headline": "链上金币基金会澄清转账用于做市商托管，承诺一年内不出售，资金费率回落到正常水平。" }
+      ]
+    },
+    {
+      "ticker": "CM001",
+      "title": "北海原油的减产博弈",
+      "beats": [
+        { "day": 6, "minute": 610, "delta": 400, "metric": "库存", "metricSign": -1, "duration": 20, "major": false, "headline": "北海原油交割油库库存连降三周，贸易商称炼厂补库积极。" },
+        { "day": 19, "minute": 700, "delta": 1200, "metric": "供应量", "metricSign": -1, "duration": 60, "major": true, "headline": "北海产油国联盟宣布每日减产两百万桶，库存预期急转直下。" },
+        { "day": 34, "minute": 820, "delta": -800, "metric": "供应量", "metricSign": 1, "duration": 40, "major": true, "headline": "联盟内部一个成员国被曝超产，北海原油库存不降反升。" },
+        { "day": 51, "minute": 640, "delta": 900, "metric": "产量", "metricSign": -1, "duration": 30, "major": true, "headline": "飓风逼近北海产区，多座海上平台撤离人员，天气成了油价最大变量。" },
+        { "day": 58, "minute": 610, "delta": -700, "metric": "产量", "metricSign": 1, "duration": 30, "major": false, "headline": "飓风转向，北海平台恢复生产，前几日的天气溢价迅速回吐。" },
+        { "day": 82, "minute": 760, "delta": -1000, "metric": "需求量", "metricSign": -1, "duration": 60, "major": true, "headline": "主要经济体制造业数据疲软，北海原油下游需求预期下调，库存开始累积。" }
+      ]
+    }
+  ]
+}
