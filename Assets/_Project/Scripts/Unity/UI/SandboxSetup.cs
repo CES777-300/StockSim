@@ -90,7 +90,7 @@ namespace StockSim.Unity
                 Root.Add(Row(option.Name, option.Choices, new object[] { 0, 1, 2 }, selected,
                     value => _settings.Overrides[option.Id] = (int)value));
             }
-            _error.style.color = new Color(1f, 0.48f, 0.48f, 1f);
+            _error.style.color = new Color(0.604f, 0.604f, 0.604f, 1f);
             _error.style.marginTop = 10;
             var actions = new VisualElement();
             actions.style.flexDirection = FlexDirection.Row;

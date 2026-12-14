@@ -13,6 +13,8 @@ namespace StockSim.Unity
     public sealed class CareerPage
     {
         public readonly ScrollView Root = new ScrollView(ScrollViewMode.Vertical);
+        /// <summary>外卖骑手点「开始执勤」时由宿主打开 2D 跑单小游戏；为 null 时退回文字小游戏。</summary>
+        public Action RiderDuty;
         string _painted = "";
         int _tab;
 
@@ -53,7 +55,7 @@ namespace StockSim.Unity
                 tabs.Add(button);
             }
             Root.Add(tabs);
-            Root.Add(_tab == 0 ? Jobs(sim, run) : _tab == 1 ? Firms(sim, run) : _tab == 2 ? Loan(sim, run) : Contest(sim, run));
+            Root.Add(_tab == 0 ? Jobs(sim, run, RiderDuty) : _tab == 1 ? Firms(sim, run) : _tab == 2 ? Loan(sim, run) : Contest(sim, run));
         }
 
         static VisualElement Status(GameSimulation sim, Action<ICommand> run)
@@ -88,20 +90,30 @@ namespace StockSim.Unity
             return card;
         }
 
-        static VisualElement Jobs(GameSimulation sim, Action<ICommand> run)
+        static VisualElement Jobs(GameSimulation sim, Action<ICommand> run, Action riderDuty)
         {
             ComebackRules rules = sim.ComebackBook;
             JobOffer current = sim.Comeback.Job;
             var card = Card("今日岗位    /    每个交易日可执勤一次");
             bool done = sim.Comeback.DutyDay == sim.Clock.TradingDayIndex;
+            bool trading = sim.Phase == SessionPhase.Trading;
+            bool rider = current != null && current.Id == "rider";
             if (!string.IsNullOrEmpty(sim.Comeback.ShiftReport))
                 card.Add(Desk.Text(sim.Comeback.ShiftReport, "hint"));
             if (current != null && !sim.Imprisoned)
             {
                 card.Add(Kv("满意度", sim.Comeback.Satisfaction + " / 100"));
-                var duty = Desk.Action(done ? "今日已执勤" : "开始执勤", () => DutyDesk.Open(card, sim, run), "primary");
-                duty.SetEnabled(!done);
+                var duty = Desk.Action(done ? "今日已执勤" : "开始执勤", () =>
+                {
+                    if (rider && riderDuty != null) riderDuty();
+                    else DutyDesk.Open(card, sim, run);
+                }, "primary");
+                duty.SetEnabled(!done && trading);
                 card.Add(duty);
+                if (!done && !trading)
+                    card.Add(Note("收盘后不能再执勤，下一个交易日开盘再来。"));
+                else if (rider && !done)
+                    card.Add(Note("外卖骑手是 2D 跑单小游戏：120 秒内按路线取餐送餐，成绩计入满意度，奖金按得分结算。跑单时行情会暂停。"));
             }
             card.Add(Note(current == null
                 ? "上岗后选择开始执勤。夜班需执勤才发底薪，其他岗位自动发底薪。奖金按满意度和得分结算，满意度低于 25 会被解聘。"
@@ -263,6 +275,7 @@ namespace StockSim.Unity
                 + "|" + (comeback.Challenge == null ? "" : comeback.Challenge.Firm.Id + comeback.Challenge.DaysLeft)
                 + "|" + comeback.LoanDebt.Units + comeback.LoanOverdue
                 + "|" + (comeback.Contest == null ? "" : comeback.Contest.DaysLeft.ToString())
+                + "|" + comeback.DutyDay + "|" + comeback.Satisfaction
                 + "|" + comeback.PassedFirms.Count + "|" + comeback.ContestsWon
                 + "|" + sim.Account.Cash.Units / Money.UnitsPerYuan / 1000;
         }

@@ -204,7 +204,7 @@ namespace StockSim.Unity
             sheet.Add(Desk.Text("本局速览    /    " + DifficultyPreset.Label(sim.Hardcore ? DifficultyPreset.Hardcore : SessionLaunch.Difficulty), "byline"));
             sheet.Add(Desk.Text((sim.Banking.Resident ? "本国居民从东方市场开始，银行页可以查看其他市场的开通条件。" : "五个市场均可浏览，各市场的交易时间、费用和交收规则见帮助。") +
                 (sim.Hardcore ? " 硬核模式中，破产或入狱会结束本局。" : " 在生涯页可以体验工作、参加考核。"), "article-text"));
-            sheet.Add(Desk.Text("首日导读    搜索 LJ001 查看临江精密。蓝点标记报道发布的位置。新闻可能改变订单、成本和季报，也可能只是改变市场情绪。", "article-text"));
+            sheet.Add(Desk.Text("首日导读    搜索 LJ001 查看临江精密。空心圆标记报道发布的位置。新闻可能改变订单、成本和季报，也可能只是改变市场情绪。", "article-text"));
             return sheet;
         }
     }

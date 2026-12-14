@@ -115,7 +115,7 @@ namespace StockSim.Unity
                 float X(int i) => 6 + (w - 12) * (i - start) / (end - start);
                 float Y(int i) => min == max ? h / 2 : 6 + (h - 12) * (max - Value(i).Units) / (max - min);
                 p.lineWidth = 1;
-                p.strokeColor = new Color32(60, 83, 114, 255);
+                p.strokeColor = new Color32(59, 59, 59, 255);
                 p.BeginPath();
                 for (int i = 0; i < 3; i++)
                 {
@@ -127,7 +127,7 @@ namespace StockSim.Unity
                 p.LineTo(new Vector2(X(cursor), h));
                 p.Stroke();
                 p.lineWidth = 2;
-                p.strokeColor = Desk.Blue;
+                p.strokeColor = Desk.Accent;
                 p.BeginPath();
                 p.MoveTo(new Vector2(X(start), Y(start)));
                 for (int i = start + 1; i <= end; i++) p.LineTo(new Vector2(X(i), Y(i)));

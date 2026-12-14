@@ -27,7 +27,7 @@ namespace StockSim.Unity
             _rail.style.flexShrink = 0;
             _rail.style.width = 340;
             _rail.style.marginLeft = 10;
-            _rail.style.backgroundColor = new Color(0.07f, 0.09f, 0.12f, 1f);
+            _rail.style.backgroundColor = new Color(0.063f, 0.063f, 0.063f, 1f);
             _rail.style.paddingLeft = 8;
             _rail.style.paddingRight = 8;
             _rail.style.paddingTop = 8;
@@ -219,7 +219,7 @@ namespace StockSim.Unity
             bar.Add(upBar);
             var flat = new VisualElement();
             flat.style.flexGrow = count - up - down;
-            flat.style.backgroundColor = (Color)new Color32(72, 91, 119, 255);
+            flat.style.backgroundColor = (Color)new Color32(91, 91, 91, 255);
             bar.Add(flat);
             bar.Add(downBar);
             card.Add(bar);

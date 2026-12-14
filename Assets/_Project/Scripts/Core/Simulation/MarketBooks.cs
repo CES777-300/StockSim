@@ -299,12 +299,13 @@ namespace StockSim.Core
         /// <summary>两地上市：另一边的代码；没有为空。</summary>
         public string DualOf = "";
 
+        public static int QuoteChangeBps(long diffUnits, long previousUnits) =>
+            previousUnits <= 0 ? 0 : (int)Money.DivRound(diffUnits * 10000L, previousUnits);
+
         public int ChangeBps()
         {
             long previous = PreviousClose.Units;
-            if (previous <= 0)
-                return 0;
-            return (int)((Engine.Prices.Last.Units - previous) * 10000L / previous);
+            return QuoteChangeBps(Engine.Prices.Last.Units - previous, previous);
         }
     }
 }

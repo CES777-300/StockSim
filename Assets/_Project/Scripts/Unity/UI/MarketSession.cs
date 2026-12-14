@@ -56,6 +56,8 @@ namespace StockSim.Unity
         int _seenFills;
         string _tipShowing;
         int _savedDay = -1;
+        VisualElement _root;
+        DeliveryArcade _arcade;
 
         public bool ReviewVisible => _ui != null && _ui.ReviewVisible;
         public string ReviewText => _ui == null ? "" : _ui.ReviewText;
@@ -73,12 +75,26 @@ namespace StockSim.Unity
         public int WatchGroupCount => _prefs == null ? 0 : _prefs.GroupNames().Length;
         public bool AttentionVisible => _prefs != null && _prefs.ShowAttention;
         public string DifficultyId => _prefs == null ? DifficultyPreset.Standard : DifficultyPreset.Normalize(_prefs.Difficulty);
+        /// <summary>外卖跑单小游戏是否开着；开着时行情暂停，由本组件每帧驱动。</summary>
+        public bool ArcadeOpen => _arcade != null;
+        public DeliveryArcade Arcade => _arcade;
+        /// <summary>今天的外卖班次是否已经上过（成绩已记入生涯）。</summary>
+        public bool DeliveryDutyDone => _sim != null && _sim.Comeback.DutyDay == _sim.Clock.TradingDayIndex;
+        /// <summary>最近一次跑单结算文案（ShiftCommand 的返回）。</summary>
+        public string DeliveryShiftReport => _sim == null ? "" : _sim.Comeback.ShiftReport;
 
         PanelSettings _panel;
         public string StartupError { get; private set; }
 
         void OnDestroy()
         {
+            if (_arcade != null)
+            {
+                _arcade.Settled -= OnArcadeSettled;
+                _arcade.Closed -= OnArcadeClosed;
+                _arcade.Close();
+                _arcade = null;
+            }
             if (_panel != null)
                 Destroy(_panel);
         }
@@ -105,11 +121,10 @@ namespace StockSim.Unity
             var panel = Instantiate(Resources.Load<PanelSettings>("StockSimPanel"));
             _panel = panel;
             panel.scaleMode = PanelScaleMode.ScaleWithScreenSize;
-            panel.screenMatchMode = PanelScreenMatchMode.MatchWidthOrHeight;
+            panel.screenMatchMode = PanelScreenMatchMode.Expand;
             panel.referenceResolution = new Vector2Int(1920, 1080);
-            panel.match = 0.5f;
             panel.clearColor = true;
-            panel.colorClearValue = new Color(0.043f, 0.055f, 0.075f, 1f);
+            panel.colorClearValue = new Color(0.039f, 0.039f, 0.039f, 1f);
             panel.themeStyleSheet = Resources.Load<ThemeStyleSheet>("UnityDefaultRuntimeTheme");
 
             var document = gameObject.AddComponent<UIDocument>();
@@ -194,7 +209,8 @@ namespace StockSim.Unity
                 _endingText = Milestones.Read(root, "endings");
             }
             _queue = new CommandQueue();
-            _ui = new MarketView(document.rootVisualElement);
+            _root = document.rootVisualElement;
+            _ui = new MarketView(_root);
             _minuteChart = _prefs.DefaultMinute;
             _speed = _prefs.DefaultSpeed;
             _browseExchange = _sim.Rules.Id;
@@ -206,6 +222,7 @@ namespace StockSim.Unity
             _ui.QuantityText = (_sim.Rules.LotSize * _prefs.DefaultLots).ToString();
             ShowIdentity();
             Wire();
+            _ui.Career.RiderDuty = () => OpenRiderDuty();
             Refresh(true);
         }
 
@@ -245,6 +262,8 @@ namespace StockSim.Unity
                 Refresh(true);
             };
             _ui.CancelClicked += CancelNewest;
+            _ui.CancelRequested += CancelById;
+            _ui.ChartChanged += () => Refresh(true);
             _ui.ResearchClicked += () => RunBank(new ResearchCommand(_sim.ActiveTicker));
             _ui.DismissClicked += () =>
             {
@@ -353,7 +372,14 @@ namespace StockSim.Unity
                 _shell = Shell.Market;
                 Refresh(true);
             };
-            _ui.StockClicked += OpenStock;
+            _ui.StockClicked += ticker => _ui.ConfirmSwitch(_sim, ticker, OpenStock);
+            _ui.TradeClicked += () =>
+            {
+                if (_shell == Shell.Stock) return;
+                _shell = Shell.Stock;
+                ShowIdentity();
+                Refresh(true);
+            };
             _ui.BackClicked += () =>
             {
                 _shell = string.IsNullOrEmpty(_openSector) ? Shell.Market : Shell.Sector;
@@ -362,6 +388,7 @@ namespace StockSim.Unity
             _ui.StarClicked += () =>
             {
                 _prefs.ToggleWatch(_sim.ActiveTicker);
+                _ui.RefreshTerminal(_sim);
                 _prefs.Save();
                 LastMessage = _prefs.Watching(_sim.ActiveTicker) ? "已加入自选" : "已移出自选";
                 Refresh(false);
@@ -397,6 +424,7 @@ namespace StockSim.Unity
                 Refresh(true);
                 return;
             }
+            bool entering = _shell != Shell.Stock;
             _priceSeeded = false;
             _shell = Shell.Stock;
             IReadOnlyList<Book> books = _sim.Books;
@@ -410,7 +438,7 @@ namespace StockSim.Unity
             }
             ShowIdentity();
             _ui.QuantityText = (_sim.Rules.LotSize * _prefs.DefaultLots).ToString();
-            if (_prefs.AutoResume && _speed == 0)
+            if (entering && _prefs.AutoResume && _speed == 0)
                 _speed = _prefs.DefaultSpeed < 1 ? 1 : _prefs.DefaultSpeed;
             Refresh(true);
         }
@@ -423,17 +451,26 @@ namespace StockSim.Unity
             if (_sim == null || _ui == null)
                 return;
 
+            // 跑单小游戏自己读键盘、按真实时间推进；期间行情完全暂停。
+            if (_arcade != null)
+            {
+                _arcade.Tick(Time.unscaledDeltaTime);
+                return;
+            }
+
             if (_ui.DialogOpen) return;
             if (Input.GetKeyDown(KeyCode.F1))
                 _debug = !_debug;
             bool blocked = PausedByPage;
             if (!blocked && !_ui.IsTyping)
             {
-                if (_shell == Shell.Stock && Input.GetKeyDown(_prefs.BuyKey))
+                if (_shell == Shell.Stock && _ui.MaxChart && Input.GetKeyDown(KeyCode.Escape))
+                    _ui.RestoreChart();
+                else if (_shell == Shell.Stock && !_ui.MaxChart && Input.GetKeyDown(_prefs.BuyKey))
                     Submit(Side.Buy);
-                else if (_shell == Shell.Stock && Input.GetKeyDown(_prefs.SellKey))
+                else if (_shell == Shell.Stock && !_ui.MaxChart && Input.GetKeyDown(_prefs.SellKey))
                     Submit(Side.Sell);
-                else if (_shell == Shell.Stock && Input.GetKeyDown(_prefs.CancelKey))
+                else if (_shell == Shell.Stock && !_ui.MaxChart && Input.GetKeyDown(_prefs.CancelKey))
                     CancelNewest();
                 else if (Input.GetKeyDown(_prefs.PauseKey))
                     SetSpeed(_speed == 0 ? 1 : 0);
@@ -486,7 +523,7 @@ namespace StockSim.Unity
             Refresh(structural);
         }
 
-        bool PausedByPage => _ui.DialogOpen || _intro || _ending != null || _shell == Shell.Saves || _shell == Shell.Settings || _shell == Shell.Help || _shell == Shell.Journal || _shell == Shell.Bank || _shell == Shell.Career ||
+        bool PausedByPage => _arcade != null || _ui.DialogOpen || _intro || _ending != null || _shell == Shell.Saves || _shell == Shell.Settings || _shell == Shell.Help || _shell == Shell.Journal || _shell == Shell.Bank || _shell == Shell.Career ||
             !string.IsNullOrEmpty(_sim.RegulationNotice) || !string.IsNullOrEmpty(_sim.CareerNotice) ||
             (!_prefs.MuteNews && _briefing && _sim.Inbox.Count > 0);
 
@@ -789,6 +826,86 @@ namespace StockSim.Unity
         public void ShowCareerBoard()
         {
             _shell = Shell.Career;
+            Refresh(true);
+        }
+
+        /// <summary>
+        /// 外卖骑手「开始执勤」：打开 2D 跑单小游戏。跑单期间行情暂停；结束后把成绩以
+        /// ShiftCommand("rider", score) 交给 Core，走原有的满意度/奖金/解聘结算。
+        /// </summary>
+        public bool OpenRiderDuty()
+        {
+            if (_arcade != null)
+                return true;
+            if (_sim == null || _ui == null)
+                return false;
+            if (_sim.Hardcore)
+            {
+                LastMessage = "硬核模式没有打工";
+                Refresh(true);
+                return false;
+            }
+            if (_sim.Imprisoned)
+            {
+                LastMessage = "服刑期间不能跑单";
+                Refresh(true);
+                return false;
+            }
+            if (_sim.Phase != SessionPhase.Trading)
+            {
+                LastMessage = "收盘后不能再跑单，下一个交易日开盘再来";
+                Refresh(true);
+                return false;
+            }
+            if (_sim.Comeback.Job == null || _sim.Comeback.Job.Id != "rider")
+            {
+                LastMessage = "现在没有外卖骑手的岗位";
+                Refresh(true);
+                return false;
+            }
+            if (_sim.Comeback.DutyDay == _sim.Clock.TradingDayIndex)
+            {
+                LastMessage = "今天的班已经上过了";
+                Refresh(true);
+                return false;
+            }
+            _speed = 0;
+            ulong seed = MarketBooks.MixSeed(_sim.Seed, "rider") ^ ((ulong)_sim.Clock.TradingDayIndex * 0x9E3779B97F4A7C15UL);
+            _arcade = new DeliveryArcade(_root, true, seed);
+            _arcade.Settled += OnArcadeSettled;
+            _arcade.Closed += OnArcadeClosed;
+            LastMessage = "开始跑单，送完这一班再回来看盘";
+            Refresh(true);
+            return true;
+        }
+
+        /// <summary>测试用入口：与生涯页点「开始执勤」等价。</summary>
+        public bool OpenRiderDutyForTest()
+        {
+            ShowCareerBoard();
+            return OpenRiderDuty();
+        }
+
+        void OnArcadeSettled(DeliveryResult result)
+        {
+            if (_arcade == null || _sim == null)
+                return;
+            CommandResult settled = RunBank(new ShiftCommand("rider", result.Score));
+            _ui.Career.Invalidate();
+            _arcade.ShowReport(settled.Message);
+            LastMessage = settled.Message;
+            Refresh(true);
+        }
+
+        void OnArcadeClosed()
+        {
+            if (_arcade != null)
+            {
+                _arcade.Settled -= OnArcadeSettled;
+                _arcade.Closed -= OnArcadeClosed;
+            }
+            _arcade = null;
+            _ui.Career.Invalidate();
             Refresh(true);
         }
 
@@ -1120,7 +1237,7 @@ namespace StockSim.Unity
             else if (_shell == Shell.Journal)
                 _ui.ShowJournal(_sim, command => RunBank(command));
             else if (_shell == Shell.News)
-                _ui.ShowNews(_sim, Skills.Level(_sim.SkillLevels, Skills.Feel), ticker => OpenStock(ticker));
+                _ui.ShowNews(_sim, Skills.Level(_sim.SkillLevels, Skills.Feel), ticker => _ui.ConfirmSwitch(_sim, ticker, OpenStock));
             else if (_shell == Shell.Growth)
                 _ui.ShowGrowth(_profile, _sim.SkillLevels, _achievementText, _endingText, _newsKinds, _sectorCount, RaiseSkill);
             else
@@ -1186,6 +1303,11 @@ namespace StockSim.Unity
                 return;
             }
             int id = _sim.OpenOrders[_sim.OpenOrders.Count - 1].Id;
+            CancelById(id);
+        }
+
+        void CancelById(int id)
+        {
             _queue.Enqueue(new CancelOrderCommand(id));
             LastMessage = _queue.Drain(_sim).Message;
             Refresh(true);
@@ -1252,7 +1374,7 @@ namespace StockSim.Unity
             Money equity = _sim.Equity();
             _ui.SetAccount(_sim.Account.Cash, _sim.Account.Spendable, equity);
             _ui.SetPosition(position.Quantity, position.AvailableToSell, position.AverageCost, position.UnrealizedPnl(last));
-            _ui.SetLists(OrderText(), FillText());
+
             if (_shell == Shell.Stock) PreviewTicket(position);
             CheckBriefing();
             int displayedSpeed = PausedByPage ? 0 : _speed;
@@ -1345,19 +1467,21 @@ namespace StockSim.Unity
             if (!redrawChart)
                 return;
 
+            _ui.RefreshTerminal(_sim);
+            int period = _ui.Interval;
+            int MarkerKey(int minute) => ChartIntervals.Start(minute, period, _sim.Rules);
             var series = new List<Candle>();
             var markers = new List<ChartMarker>();
             if (_minuteChart)
             {
-                for (int i = 0; i < _sim.TodayMinutes.Count; i++)
-                    series.Add(_sim.TodayMinutes[i]);
+                series = ChartIntervals.Fold(_sim.TodayMinutes, period, _sim.Rules);
                 for (int i = 0; i < _sim.TodayFills.Count; i++)
                 {
                     Fill fill = _sim.TodayFills[i];
                     if (fill.Ticker != _sim.ActiveTicker) continue;
                     markers.Add(new ChartMarker
                     {
-                        Key = fill.MinuteOfDay,
+                        Key = MarkerKey(fill.MinuteOfDay),
                         PriceUnits = fill.Price.Units,
                         Buy = fill.Side == Side.Buy
                     });
@@ -1377,12 +1501,16 @@ namespace StockSim.Unity
                 if (_minuteChart && item.TradingDayIndex != _sim.Clock.TradingDayIndex) continue;
                 related = item;
                 markers.Add(new ChartMarker {
-                    Key = _minuteChart ? item.MinuteOfDay : item.TradingDayIndex,
+                    Key = _minuteChart ? MarkerKey(item.MinuteOfDay) : item.TradingDayIndex,
                     Headline = item.Headline
                 });
             }
             _ui.SetRelated(related);
-            int window = _minuteChart ? 240 : _prefs.DailyWindow;
+            int baseWindow = _minuteChart ? (period == 0 ? 240 : 96) : _prefs.DailyWindow;
+            int available = Math.Max(12, series.Count + (_minuteChart ? 3 : 0));
+            int slots = Mathf.RoundToInt(Math.Min(baseWindow, available) * Mathf.Pow(0.72f, _ui.Zoom));
+            int window = Mathf.Clamp(slots, 6, available);
+            _ui.ChartCaption(series);
             _ui.Chart.SetWindow(window, _prefs.ShowPrevClose);
             _ui.Chart.SetSeries(series, markers, _minuteChart, prev.Units, last.Units);
             CheckPriceAlert(last);
@@ -1423,42 +1551,6 @@ namespace StockSim.Unity
                 if (_sim.TodayMinutes[i].Low.Units < low.Units)
                     low = _sim.TodayMinutes[i].Low;
             }
-        }
-
-        string OrderText()
-        {
-            if (_sim.OpenOrders.Count == 0)
-                return "没有未成交委托";
-            var text = new StringBuilder();
-            for (int i = 0; i < _sim.OpenOrders.Count; i++)
-            {
-                Order order = _sim.OpenOrders[i];
-                text.Append(order.Side == Side.Buy ? "买 " : "卖 ");
-                text.Append(order.Quantity);
-                text.Append(" @ ");
-                text.Append(order.LimitPrice.ToYuanString());
-                text.Append('\n');
-            }
-            return text.ToString();
-        }
-
-        string FillText()
-        {
-            if (_sim.TodayFills.Count == 0)
-                return "今天还没有成交";
-            var text = new StringBuilder();
-            int start = Mathf.Max(0, _sim.TodayFills.Count - 4);
-            for (int i = start; i < _sim.TodayFills.Count; i++)
-            {
-                Fill fill = _sim.TodayFills[i];
-                text.Append(fill.Ticker).Append("  ");
-                text.Append(fill.Side == Side.Buy ? "买 " : "卖 ");
-                text.Append(fill.Quantity);
-                text.Append(" @ ");
-                text.Append(fill.Price.ToYuanString());
-                text.Append('\n');
-            }
-            return text.ToString();
         }
 
         string CareerLine()

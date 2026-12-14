@@ -155,7 +155,7 @@ namespace StockSim.Unity
                 seen.Add(rules.Id);
                 bool ok = banking.CanTrade(catalog, rules.Id, out string reason);
                 var row = Kv(rules.Name, ok ? "可以交易" : "不能交易");
-                row.ElementAt(1).style.color = ok ? new Color(0.55f, 0.82f, 0.6f) : new Color(0.9f, 0.5f, 0.45f);
+                row.ElementAt(1).style.color = ok ? new Color(0.741f, 0.741f, 0.741f) : new Color(0.588f, 0.588f, 0.588f);
                 card.Add(row);
                 if (!ok && why == null)
                     why = reason;
@@ -234,7 +234,7 @@ namespace StockSim.Unity
             return card;
         }
 
-        static Color Accent(int index) => Color.HSVToRGB((0.57f + index * 0.381966f) % 1f, 0.63f, 0.88f);
+        static Color Accent(int index) => Color.white * (0.68f + (index % 5) * 0.08f);
 
         // Each house has its own colour, monogram and seal.
         static VisualElement Mark(BankBrand bank, int index)

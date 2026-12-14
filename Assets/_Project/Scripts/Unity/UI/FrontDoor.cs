@@ -18,7 +18,7 @@ namespace StockSim.Unity
 
     public sealed class FrontDoor : MonoBehaviour
     {
-        readonly Label _difficultyHint = Desk.Text("标准    常规行情波动，保留失败后的职业玩法。", "hint");
+        Label _difficultyHint;
         bool _resident;
         string _difficulty = DifficultyPreset.Standard;
         VisualElement _root;
@@ -28,11 +28,51 @@ namespace StockSim.Unity
         VisualElement _loads;
         SandboxSetup _sandbox;
         PanelSettings _panel;
+        DeliveryArcade _arcade;
 
         void OnDestroy()
         {
+            if (_arcade != null)
+            {
+                _arcade.Closed -= OnArcadeClosed;
+                _arcade.Close();
+                _arcade = null;
+            }
             if (_panel != null)
                 Destroy(_panel);
+        }
+
+        void Update()
+        {
+            if (_arcade != null)
+                _arcade.Tick(Time.unscaledDeltaTime);
+        }
+
+        /// <summary>主菜单的练习入口：不建游戏、不写存档，纯当小游戏玩。</summary>
+        void OpenPractice()
+        {
+            if (_arcade != null || _root == null)
+                return;
+            _arcade = new DeliveryArcade(_root, false, (ulong)System.DateTime.UtcNow.Ticks);
+            _arcade.Closed += OnArcadeClosed;
+        }
+
+        public bool PracticeArcadeOpen => _arcade != null;
+        public DeliveryArcade PracticeArcade => _arcade;
+
+        /// <summary>测试用：等价于在主菜单点「外卖配送 · 练习」。</summary>
+        public void OpenPracticeForTest()
+        {
+            OpenPractice();
+        }
+
+        void OnArcadeClosed()
+        {
+            if (_arcade != null)
+            {
+                _arcade.Closed -= OnArcadeClosed;
+                _arcade = null;
+            }
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -64,6 +104,16 @@ namespace StockSim.Unity
                 session.RunToReview();
                 if (!session.ReviewVisible || !session.GoToNextOpen())
                     throw new System.InvalidOperationException("复盘或换日失败");
+                // 外卖小游戏接入自检：上岗 → 开跑 → 立刻收工 → 确认成绩真的记进了生涯。
+                CommandResult job = session.RunBank(new TakeJobCommand("rider"));
+                if (!job.Ok || !session.OpenRiderDutyForTest())
+                    throw new System.InvalidOperationException("外卖跑单入口打不开");
+                session.Arcade.StartShiftForTest();
+                session.Arcade.FinishShiftForTest();
+                if (!session.DeliveryDutyDone || string.IsNullOrEmpty(session.DeliveryShiftReport))
+                    throw new System.InvalidOperationException("外卖跑单结算没有写回生涯");
+                session.Arcade.Close();
+                Debug.Log("STOCKSIM_DELIVERY_OK " + session.DeliveryShiftReport);
                 Debug.Log("STOCKSIM_PLAYER_OK " + session.Books.Count);
                 Application.Quit(0);
             }
@@ -79,9 +129,8 @@ namespace StockSim.Unity
             var panel = Instantiate(Resources.Load<PanelSettings>("StockSimPanel"));
             _panel = panel;
             panel.scaleMode = PanelScaleMode.ScaleWithScreenSize;
-            panel.screenMatchMode = PanelScreenMatchMode.MatchWidthOrHeight;
+            panel.screenMatchMode = PanelScreenMatchMode.Expand;
             panel.referenceResolution = new Vector2Int(1920, 1080);
-            panel.match = 0.5f;
             panel.clearColor = true;
             panel.colorClearValue = Desk.Background;
             panel.themeStyleSheet = Resources.Load<ThemeStyleSheet>("UnityDefaultRuntimeTheme");
@@ -98,6 +147,8 @@ namespace StockSim.Unity
             if (face != null)
                 _root.style.unityFontDefinition = FontDefinition.FromFont(face);
 
+            // VisualElement 不能在 MonoBehaviour 构造/字段初始化时创建，其余控件也都在 Awake 里建。
+            _difficultyHint = Desk.Text("标准    常规行情波动，保留失败后的职业玩法。", "hint");
             _identityPage = BuildIdentity();
             _loads = BuildLoads();
             _menuPage = BuildMenu();
@@ -200,6 +251,8 @@ namespace StockSim.Unity
                 _menuPage.style.display = DisplayStyle.None;
                 _sandbox.Root.style.display = DisplayStyle.Flex;
             }));
+            page.Add(MenuButton("外卖配送 · 练习", OpenPractice));
+            page.Add(Hint("2D 跑单小游戏：WASD 骑车，Shift 加速，空格取餐送餐。练习模式不影响存档。"));
             if (recent != null)
                 page.Add(MenuButton("选择存档", () => _loads.style.display = DisplayStyle.Flex));
             page.Add(MenuButton("新手入门", () => _about.style.display = DisplayStyle.Flex));
@@ -363,7 +416,7 @@ namespace StockSim.Unity
                 float w = graph.contentRect.width, h = graph.contentRect.height;
                 int[] bars = { 18, 24, 22, 34, 28, 40, 36, 48, 44, 38, 52, 46, 60, 55, 42, 58, 64, 50, 70, 62, 48, 66, 74, 68, 80, 72, 60, 78, 88, 76 };
                 Vector2 Point(int i) => new Vector2(i * w / (bars.Length - 1), h * (1f - bars[i]/105f));
-                p.strokeColor = new Color(0.35f,0.56f,0.93f,0.12f);
+                p.strokeColor = new Color(0.569f, 0.569f, 0.569f,0.12f);
                 p.lineWidth = 1;
                 for (int i = 1; i < 10; i++)
                 {
@@ -373,7 +426,7 @@ namespace StockSim.Unity
                 for (int i = 1; i < bars.Length; i++)
                 {
                     Vector2 a = Point(i-1), b = Point(i);
-                    p.strokeColor = b.y < a.y ? new Color(0.24f,0.58f,1f,0.64f) : new Color(0.25f,0.39f,0.65f,0.55f);
+                    p.strokeColor = b.y < a.y ? new Color(0.565f, 0.565f, 0.565f,0.64f) : new Color(0.396f, 0.396f, 0.396f,0.55f);
                     p.lineWidth = 2;
                     p.BeginPath(); p.MoveTo(new Vector2(b.x,Mathf.Min(a.y,b.y)-14)); p.LineTo(new Vector2(b.x,Mathf.Max(a.y,b.y)+18)); p.Stroke();
                     p.lineWidth = Mathf.Max(3,w/56);

@@ -42,7 +42,7 @@ foreach ($item in Get-ChildItem -LiteralPath $source -Recurse -Filter '*.json') 
 }
 Invoke-StockSimStage Player "$build\StockSim.exe" '-stockSimCheck'
 $playerLog = Get-Content "$logs\Player.log" -Raw
-if ($playerLog -notmatch 'STOCKSIM_PLAYER_OK' -or $playerLog -match '(?m)^\w+Exception:') {
+if ($playerLog -notmatch 'STOCKSIM_PLAYER_OK' -or $playerLog -notmatch 'STOCKSIM_DELIVERY_OK' -or $playerLog -match '(?m)^\w+Exception:') {
     throw "Player check failed. See $logs\Player.log"
 }
 $package = "$root\Builds\StockSim-Windows-x64-$stamp.zip"

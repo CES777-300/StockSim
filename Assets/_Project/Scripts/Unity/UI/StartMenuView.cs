@@ -81,7 +81,7 @@ namespace StockSim.Unity
             overlay.style.bottom = 0;
             overlay.style.alignItems = Align.Center;
             overlay.style.justifyContent = Justify.Center;
-            overlay.style.backgroundColor = new Color(0.03f, 0.04f, 0.05f, 0.72f);
+            overlay.style.backgroundColor = new Color(0.027f, 0.027f, 0.027f, 0.72f);
 
             var dialog = new VisualElement();
             dialog.style.width = 520;
