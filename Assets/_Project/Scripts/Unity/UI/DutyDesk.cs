@@ -5,7 +5,7 @@ using StockSim.Core;
 
 namespace StockSim.Unity
 {
-    public sealed class DutyDesk
+    public sealed partial class DutyDesk
     {
         readonly GameSimulation _sim;
         readonly Action<ICommand> _run;
@@ -32,7 +32,8 @@ namespace StockSim.Unity
             _exam = exam;
             _job = exam == null ? sim.Comeback.Job.Id : "exam";
             _random = new PcgRandom(MarketBooks.MixSeed(sim.Seed, _job) ^ (ulong)sim.Clock.TradingDayIndex);
-            _dialog.style.width = 980;
+            _dialog.style.width = IsDeskShift ? 1200 : 980;
+            _dialog.style.maxWidth = Length.Percent(96);
             _dialog.AddToClassList("shift-desk");
             for (int i = _deck.Length - 1; i > 0; i--)
             {
@@ -41,14 +42,25 @@ namespace StockSim.Unity
                 _deck[i] = _deck[j];
                 _deck[j] = temp;
             }
-            _dialog.Add(_step);
-            _dialog.Add(Desk.Text(exam != null ? exam.Name + "    /    笔试" : sim.Comeback.Job.Name, "headline"));
+            if (IsDeskShift)
+            {
+                var style = Resources.Load<StyleSheet>("Shifts");
+                if (style != null) _dialog.styleSheets.Add(style);
+                BuildStation();
+            }
+            else
+            {
+                _dialog.Add(_step);
+                _dialog.Add(Desk.Text(exam != null ? exam.Name + "    /    笔试" : sim.Comeback.Job.Name, "headline"));
+            }
             ProgressLine();
             var scroll = new ScrollView { name = "shift-scroll" };
-            scroll.style.maxHeight = 592;
+            scroll.style.maxHeight = IsDeskShift ? 672 : 592;
             scroll.Add(_stage);
             _dialog.Add(scroll);
-            _dialog.Add(Desk.Action("返回生涯", close));
+            var back = Desk.Action("返回生涯", close);
+            back.name = "leave-shift";
+            _dialog.Add(back);
             if (_job == "rider") Rider();
             else Question();
         }
@@ -68,7 +80,7 @@ namespace StockSim.Unity
                 _stage.Add(Desk.Action("确认进入实操", () => { _close(); _run(new StartChallengeCommand(_exam.Id)); }, "primary"));
                 return;
             }
-            _run(new ShiftCommand(_job, score));
+            _run(new ShiftCommand(_job, score, _misprints.ToArray()));
             _stage.Add(Desk.Text(_sim.Comeback.ShiftReport, "section"));
         }
 
@@ -79,6 +91,7 @@ namespace StockSim.Unity
             ShowProgress();
             _dialog.Q<ScrollView>("shift-scroll").scrollOffset = Vector2.zero;
             _step.text = (_exam != null ? "答对 4 题通过" : "执勤中") + "       " + (_round + 1) + " / 5        正确 " + _right;
+            if (IsDeskShift) BeginTask();
             switch (_job)
             {
                 case "night_desk": Night(); break;
@@ -119,14 +132,26 @@ namespace StockSim.Unity
 
         void Score(bool ok, string feedback, VisualElement slot)
         {
-            if (_finished || _round >= Rounds) return;
+            if (_finished || _round >= Rounds || _reviewing) return;
+            if (IsDeskShift)
+            {
+                _reviewing = true;
+                _notes[_round] = feedback;
+                EndTask(ok);
+            }
             _record[_round++] = ok;
             _streak = ok ? _streak+1 : 0;
             _best = Math.Max(_best, _streak);
             if (ok) _right++;
-            slot.Clear();
+            if (IsDeskShift) _stage.Clear();
+            else slot.Clear();
             ShowProgress();
             _step.text = "已处理 " + _round + " / 5    ·    正确 " + _right + "    ·    连续正确 " + _streak;
+            if (IsDeskShift)
+            {
+                Review(ok, feedback);
+                return;
+            }
             if (_round == Rounds)
             {
                 _finished = true;
@@ -151,121 +176,6 @@ namespace StockSim.Unity
             }
         }
 
-        void Night()
-        {
-            var history = _sim.DailyHistory;
-            if (history.Count < 2)
-            {
-                _stage.Add(Desk.Text("该标的暂时没有足够的历史记录。"));
-                return;
-            }
-            int count = Math.Min(Rounds, history.Count - 1);
-            int end = history.Count - count + _round % count;
-            int start = Math.Max(0, end - 16);
-            var section = new System.Collections.Generic.List<Candle>();
-            for (int i = start; i < end; i++) section.Add(history[i]);
-            var a = history[end-1].Close;
-            var b = history[end].Close;
-            var strip = Desk.Box("shift-split");
-            strip.Add(Desk.Text(_sim.Company.Name + "    /    日 K 回放", "section"));
-            strip.Add(Desk.Text("最近收盘   " + a.ToYuanString(), "section"));
-            _stage.Add(strip);
-            var plot = new PriceChart { MovingAverages = true };
-            plot.style.height = 288;
-            plot.SetWindow(section.Count+1,false);
-            plot.SetSeries(section,null,false,section[0].Open.Units,a.Units);
-            _stage.Add(plot);
-            var readout = Desk.Text("查看成交量与均线，在值班记录中标记下一日的变动。", "hint");
-            plot.HoverChanged += text => readout.text = text;
-            _stage.Add(readout);
-            var slot = Desk.Box("choices");
-            var action = Desk.Box("shift-split");
-            bool marked = false;
-            void Mark(bool up)
-            {
-                if (marked) return;
-                marked = true;
-                section.Add(history[end]);
-                plot.SetSeries(section, null, false, a.Units, b.Units);
-                string report = a.ToYuanString() + " → " + b.ToYuanString() +
-                    "     变化 " + (b - a).ToSignedYuanString() + " 元    ·    成交量 " + history[end].Volume.ToString("N0");
-                // Keep the last bar visible through the end of round five.
-                if (_round == Rounds-1)
-                {
-                    slot.Clear();
-                    slot.Add(Desk.Text(report, "shift-result"));
-                    slot.Add(Desk.Action("提交值班记录", () => Score(up == (b.Units > a.Units), report, slot), "primary"));
-                }
-                else Score(up == (b.Units > a.Units), report, slot);
-            }
-            action.Add(Desk.Action("标记上涨    ↑", () => Mark(true), "shift-choice"));
-            action.Add(Desk.Action("持平或下跌    ↓", () => Mark(false), "shift-choice"));
-            slot.Add(action);
-            _stage.Add(slot);
-        }
-
-        void Audit()
-        {
-            int error = _random.Range(0, 4);
-            int offset = _random.Range(1, 5) * (_random.Range(0, 2) == 0 ? 10 : -10);
-            int answer = 0;
-            _stage.Add(Desk.Text("对照原始凭证，选中错账并改正支出。每页恰有一处错误。", "hint"));
-            var grid = Desk.Box("audit-grid");
-            var labels = new[] { "凭证号", "股数", "单价", "手续费", "入账支出" };
-            VisualElement Row(string[] values, int index)
-            {
-                var row = Desk.Box(index < 0 ? "audit-head" : "audit-line");
-                for (int j = 0; j < values.Length; j++) row.Add(Desk.Text(values[j], "audit-figure"));
-                return row;
-            }
-            grid.Add(Row(labels,-1));
-            var edit = new TextField { maxLength = 9, name = "correct-value" };
-            edit.AddToClassList("bare-field");
-            edit.textEdition.placeholder = "更正后的金额";
-            var chosen = Desk.Text("请选择凭证", "section");
-            int selected = -1;
-            int number = 100 + _round*4;
-            for (int i=0; i<4; i++)
-            {
-                int qty = 100*_random.Range(1, 9);
-                int price = _random.Range(8,65);
-                int fee = _random.Range(3,25);
-                int total = qty*price + fee;
-                if (i == error) answer = total;
-                int printed = total + (i == error ? offset : 0);
-                int pos = i;
-                var row = Row(new[]{"A"+(number+i), qty.ToString(), price.ToString(), fee.ToString(), printed.ToString()},i);
-                row.name = "voucher-"+i;
-                row.RegisterCallback<ClickEvent>(_ =>
-                {
-                    selected = pos;
-                    chosen.text = "凭证 A" + (number + pos);
-                    for (int j=1; j<grid.childCount; j++) grid[j].EnableInClassList("selected", grid[j]==row);
-                    edit.value = "";
-                    edit.Focus();
-                });
-                grid.Add(row);
-            }
-            var entry = Desk.Box("shift-split");
-            entry.Add(chosen);
-            entry.Add(edit);
-            var work = new VisualElement();
-            work.Add(grid);
-            work.Add(entry);
-            var confirm = Desk.Action("核销本页", () =>
-            {
-                if (selected < 0 || !int.TryParse(edit.value, out int value) || value <= 0)
-                {
-                    chosen.text = selected < 0 ? "先点选错账" : "请填写正整数";
-                    return;
-                }
-                Score(selected == error && value == answer, "凭证 A" + (number+error) + " 的正确支出为 " + answer +
-                    " 元，原账" + (offset>0 ? "多记" : "少记") + Math.Abs(offset) + " 元。", work);
-            },"primary");
-            work.Add(confirm);
-            _stage.Add(work);
-        }
-
         void Quiz(string[][] bank)
         {
             string[] item = bank[_deck[_round]];
@@ -273,73 +183,6 @@ namespace StockSim.Unity
             var choices = new string[3];
             for (int i = 0; i < 3; i++) choices[(correct+i)%3] = item[i+1];
             Ask(item[0], choices, correct, item[1] + "。" + item[4]);
-        }
-
-        void Edit()
-        {
-            string[][] stories = {
-                new[] {"并购传闻", "双方只签了保密协议，仍在接洽。", "无署名聊天截图称交割完毕。", "两家公司就合作洽谈", "收购已签约", "谈判正式破裂"},
-                new[] {"季度财报", "财报原表显示收入增 8%，利润降 3%。", "宣传海报把收入增幅写成利润增幅。", "营收增长，利润承压", "利润创新高", "收入与利润双双下降"},
-                new[] {"车间停工", "厂办公告写明二号车间检修，其他车间照常排班。", "匿名图片显示厂门前空无一人。", "单个车间例行检修", "全厂无限期停工", "生产完全不受影响"},
-                new[] {"门店扩张", "开店清单中 9 家营业，3 家筹备。", "转发帖只写了 12 个地址。", "9 家开业，另有 3 家筹备", "12 家全部开业", "3 家永久关店"},
-                new[] {"年度采购", "原始框架合同不附最低采购量。", "自媒体用满产数量估算订单收入。", "框架协议落笔，数量未定", "全年收入锁定", "采购订单已全部交付"}
-            };
-            var story = stories[_deck[_round]];
-            _stage.Add(Desk.Text("临江财经报     /     " + story[0] + "     /     选一条可核查的信源，再为快讯拟标题。", "hint"));
-            Compose(story, "选择信源", "版面标题", "签发稿件");
-        }
-
-        void Serve()
-        {
-            string[][] cases = {
-                new[] {"我的卡号贴到公共留言区了，快帮我处理！", "隐私保护组", "产品咨询组", "先撤下公开内容，再通过私密渠道跟进。", "我来转发原帖请大家帮你找。", "留着原帖等客服来回复。"},
-                new[] {"两张收据上金额相同，流水却好像只有一笔。", "账单核对组", "账户资料组", "先比对流水号和入账时间，再确认是否重复。", "先重复支付一次看看。", "金额相同就一定重复扣了。"},
-                new[] {"我报表里的浮盈和已实现盈亏怎么不一样？", "报表答疑组", "账号申诉组", "浮盈随报价变化，已实现盈亏对应已结算的记录。", "它们应该一样，我帮你改掉。", "您直接看总资产就行。"},
-                new[] {"同一个工单我已经提交三次了，有人看吗？", "工单跟进组", "新业务受理组", "我会合并重复记录并告知下一次反馈时间。", "请从头再填一遍。", "我先关闭全部记录。"},
-                new[] {"我退出后找不到昨天手动保存的进度了。", "存档支持组", "交易核对组", "先核对存档槽、日期和备份状态。", "新建一局覆盖原存档。", "先清空本地记录。"}
-            };
-            var item = cases[_deck[_round]];
-            _stage.Add(Desk.Text("客服中心    /    会话 " + (4201 + _round) + "    /    先分派工单，再选择回复。", "hint"));
-            Compose(item, "分派小组", "回复草稿", "发送模拟回复");
-        }
-
-        void Compose(string[] item, string first, string second, string submit)
-        {
-            var panel = new VisualElement();
-            var brief = Desk.Box("shift-file");
-            brief.Add(Desk.Text(_job == "editor" ? "值班稿件    /    " + item[0] : "客户来信    /    " + item[0], "section"));
-            panel.Add(brief);
-            var draft = Desk.Text("尚未选择", "draft");
-            var choices = new int[]{-1,-1};
-            void Group(string name, int index, int start, int count)
-            {
-                panel.Add(Desk.Text(name, "hint"));
-                var row = Desk.Box(index == 0 ? "shift-split" : "draft-options");
-                int correct = _random.Range(0,count);
-                for(int i=0; i<count; i++)
-                {
-                    int selection = start + (i + count - correct) % count;
-                    Button option = null;
-                    option = Desk.Action(item[selection], () =>
-                    {
-                        choices[index] = selection;
-                        foreach (var other in row.Children()) other.EnableInClassList("selected", option == other);
-                        draft.text = (choices[0] < 0 ? first : item[choices[0]]) + "    /    " +
-                            (choices[1] < 0 ? second : item[choices[1]]);
-                    }, "shift-choice");
-                    row.Add(option);
-                }
-                panel.Add(row);
-            }
-            Group(first,0,1,2);
-            Group(second,1,3,3);
-            panel.Add(draft);
-            panel.Add(Desk.Action(submit, () =>
-            {
-                if (choices[0]<0 || choices[1]<0) { draft.text = "请先完成两项选择。"; return; }
-                Score(choices[0] == 1 && choices[1] == 3, item[1] + "    /    " + item[3],panel);
-            }, "primary"));
-            _stage.Add(panel);
         }
 
         void Exam() => Quiz(new[] {

@@ -10,7 +10,7 @@ namespace StockSim.Unity
     /// 生涯页：信用和教训、服刑、打工、自营考核、民间借贷、实盘赛。
     /// 内容按交易日和状态签名重建，不随每分钟的价格跳动重建。
     /// </summary>
-    public sealed class CareerPage
+    public sealed partial class CareerPage
     {
         public readonly ScrollView Root = new ScrollView(ScrollViewMode.Vertical);
         /// <summary>外卖骑手点「开始执勤」时由宿主打开 2D 跑单小游戏；为 null 时退回文字小游戏。</summary>
@@ -21,6 +21,9 @@ namespace StockSim.Unity
         public CareerPage()
         {
             Desk.Center(Root, 1060);
+            Root.AddToClassList("career-page");
+            var sheet = Resources.Load<StyleSheet>("Career");
+            if (sheet != null) Root.styleSheets.Add(sheet);
         }
 
         public void Invalidate()
@@ -36,8 +39,13 @@ namespace StockSim.Unity
             _painted = key;
 
             Root.Clear();
-            Root.Add(Desk.Text("我的生涯", "headline"));
-            Root.Add(Status(sim, run));
+            if (sim.CareerProjects && !sim.Imprisoned)
+                Root.Add(Header(sim, run));
+            else
+            {
+                Root.Add(Desk.Text("我的生涯", "headline"));
+                Root.Add(Status(sim, run));
+            }
             if (sim.Hardcore)
             {
                 var note = Card("硬核模式");
@@ -45,17 +53,40 @@ namespace StockSim.Unity
                 Root.Add(note);
                 return;
             }
-            var tabs = Desk.Box("row");
-            var names = new[] { "职业中心", "自营考核", "借款与还款", "实盘赛" };
-            for (int i = 0; i < names.Length; i++)
+            var tabs = Desk.Box("career-tabs");
+            var names = new[] { "导师", "人物委托", "上岗执勤", "交易室与资产", "自营考核", "实盘赛", "借款与还款", "生涯记录" };
+            if (!sim.CareerProjects && (_tab < 2 || _tab == 7)) _tab = 3;
+            for (int i = sim.CareerProjects ? 0 : 2; i < (sim.CareerProjects ? names.Length : names.Length - 1); i++)
             {
                 int tab = i;
-                var button = Desk.Action(names[i], () => { _tab = tab; Invalidate(); Show(sim, run); });
+                var button = Desk.Action(names[i], () => OpenTab(tab, sim, run));
+                button.name = "career-tab-" + tab;
                 button.EnableInClassList("is-on", tab == _tab);
                 tabs.Add(button);
             }
             Root.Add(tabs);
-            Root.Add(_tab == 0 ? Jobs(sim, run, RiderDuty) : _tab == 1 ? Firms(sim, run) : _tab == 2 ? Loan(sim, run) : Contest(sim, run));
+            if (sim.CareerProjects && !sim.Imprisoned)
+            {
+                if (sim.ActiveProject != null && _tab != 1)
+                    Root.Add(Line(sim.ProjectReminder, "", Btn("查看委托", () => OpenTab(1, sim, run))));
+                if (sim.CorrectionsPending > 0 && _tab != 2)
+                    Root.Add(Line("报社待勘误 " + sim.CorrectionsPending + " 版", "下次编辑奖金将扣减 " + sim.EditorBonusPenalty + "%。",
+                        Btn("更正校样", () => OpenCorrection(sim, run))));
+            }
+            switch (_tab)
+            {
+                case 0: Root.Add(Mentor(sim, run)); break;
+                case 1: Root.Add(Contacts(sim, run)); break;
+                case 2:
+                    Root.Add(Jobs(sim, run, RiderDuty));
+                    if (sim.CareerProjects) Root.Add(Newsroom(sim, run));
+                    break;
+                case 3: Root.Add(Lifestyle(sim, run)); break;
+                case 4: Root.Add(Firms(sim, run)); break;
+                case 5: Root.Add(Contest(sim, run)); break;
+                case 6: Root.Add(Loan(sim, run)); break;
+                case 7: Root.Add(History(sim)); break;
+            }
         }
 
         static VisualElement Status(GameSimulation sim, Action<ICommand> run)
@@ -63,9 +94,18 @@ namespace StockSim.Unity
             CareerState career = sim.Career;
             ComebackState comeback = sim.Comeback;
             var card = Card("个人档案");
+            card.Add(Kv("当前交易室", sim.DeskName + "    ·    声望 " + sim.Prestige));
             card.Add(Kv("信用", career.Credit.ToString()));
             card.Add(Kv("总资产", EarningsCalendar.Big(sim.Equity())));
+            if (sim.AssetsResaleTotal.Units > 0)
+                card.Add(Kv("实物资产可应急变现", EarningsCalendar.Big(sim.AssetsResaleTotal)));
             card.Add(Kv("靠工作和比赛赚回", EarningsCalendar.Big(comeback.Earned)));
+            if (sim.CareerProjects)
+            {
+                card.Add(Kv("人物委托净收入", sim.ProjectNet.ToSignedYuanString() + " 元"));
+                card.Add(Kv("已实现交易净利", sim.MentorProfit.ToSignedYuanString() + " 元"));
+                card.Add(Kv("职责与导师声望", sim.ProjectPrestige.ToString()));
+            }
             if (career.EasternExchangeBanned)
                 card.Add(Kv("东方交易所", "终身禁入"));
             if (career.Bankrupt)
@@ -90,6 +130,42 @@ namespace StockSim.Unity
             return card;
         }
 
+        static VisualElement Lifestyle(GameSimulation sim, Action<ICommand> run)
+        {
+            var root = new VisualElement();
+            var deskCard = Card("交易室    /    " + sim.DeskName);
+            deskCard.Add(Note("席位按级购置，变卖后按仍持有的最高等级计算。资产不计入交易账户净值。"));
+            var assetCard = Card("实物资产    /    声望 " + sim.Prestige);
+            assetCard.Add(Note(sim.CareerProjects ? "购置后可在「人物委托」查看专属职责。卖掉关联资产会中止委托，已付成本不退。"
+                : "发生资金短缺时，可按标明的比例变卖。"));
+            for (int i = 0; i < LifestyleCatalog.Items.Length; i++)
+            {
+                LifestyleItem item = LifestyleCatalog.Items[i];
+                bool owned = sim.OwnsAsset(item.Id);
+                string title = item.Name + "    " + EarningsCalendar.Big(item.Price) + "  ·  声望 +" + item.Prestige;
+                string detail = item.Perk + (owned ? "（已拥有，紧急变卖可回收 " + EarningsCalendar.Big(item.ResaleValue) + "）" : "");
+                string id = item.Id;
+                var offer = sim.CareerProjects ? ProjectOffer.Find(id) : null;
+                if (offer != null) detail += "\n" + offer.Contact + "    /    " + offer.Title;
+                Button btn = owned
+                    ? Btn("变卖 " + EarningsCalendar.Big(item.ResaleValue), () =>
+                    {
+                        if (sim.ActiveProject?.Offer.Id == id)
+                            Confirm(deskCard, "确认变卖" + item.Name, "将终止「" + offer.Title + "」，已付成本不退。", "变卖并终止", () => run(new SellAssetCommand(id)));
+                        else run(new SellAssetCommand(id));
+                    })
+                    : Btn("购置", () => run(new BuyAssetCommand(id)));
+                if (!owned && (sim.Imprisoned || sim.TradableSpendable.Units < item.Price.Units || (item.DeskLevel > 1 && sim.DeskLevel < item.DeskLevel - 1)))
+                    Disable(btn);
+                if (owned && sim.Imprisoned)
+                    Disable(btn);
+                (item.Category == "desk" ? deskCard : assetCard).Add(Line(title, detail, btn));
+            }
+            root.Add(deskCard);
+            root.Add(assetCard);
+            return root;
+        }
+
         static VisualElement Jobs(GameSimulation sim, Action<ICommand> run, Action riderDuty)
         {
             ComebackRules rules = sim.ComebackBook;
@@ -102,7 +178,7 @@ namespace StockSim.Unity
                 card.Add(Desk.Text(sim.Comeback.ShiftReport, "hint"));
             if (current != null && !sim.Imprisoned)
             {
-                card.Add(Kv("满意度", sim.Comeback.Satisfaction + " / 100"));
+                card.Add(Kv("满意度", sim.Comeback.Satisfaction + " / 100    ·    高分执勤 " + sim.Comeback.GoodShifts + " 次（每 3 次提升信用）"));
                 var duty = Desk.Action(done ? "今日已执勤" : "开始执勤", () =>
                 {
                     if (rider && riderDuty != null) riderDuty();
@@ -253,6 +329,17 @@ namespace StockSim.Unity
                 var bar = new ProgressBar { lowValue = 0, highValue = terms.Days, value = terms.Days - entry.DaysLeft, title = "赛程" };
                 card.Add(bar);
                 card.Add(Kv("剩余", entry.DaysLeft + " 个交易日"));
+                int elapsed = Math.Max(1, terms.Days - entry.DaysLeft + 1);
+                var board = ComebackState.LiveBoard(ret, elapsed, sim.Seed ^ (ulong)(entry.StartDay + 17) * 0x9E3779B97F4A7C15UL);
+                card.Add(Desk.Text("实时榜首对决", "section"));
+                for (int i = 0; i < board.Count; i++)
+                {
+                    ContestStanding rowItem = board[i];
+                    var kv = Kv("#" + (i + 1) + "  " + rowItem.Name, Percent(rowItem.ReturnBps));
+                    if (rowItem.IsPlayer)
+                        kv.AddToClassList("is-on");
+                    card.Add(kv);
+                }
             }
             Button join = Btn("报名（" + terms.Fee.ToYuanString() + " 元）", () => run(new JoinContestCommand()));
             if (entry != null || sim.Imprisoned)
@@ -270,13 +357,15 @@ namespace StockSim.Unity
         {
             CareerState career = sim.Career;
             ComebackState comeback = sim.Comeback;
-            return sim.Clock.TradingDayIndex + "|" + career.Credit + career.Bankrupt + career.Imprisoned + career.RemainingSentenceDays
+            return sim.Clock.TradingDayIndex + "|" + sim.Phase + "|" + sim.CareerProjects + "|" + sim.CareerLog.Count
+                + "|" + sim.Trades.Count + "|" + career.Credit + career.Bankrupt + career.Imprisoned + career.RemainingSentenceDays
                 + "|" + (comeback.Job == null ? "" : comeback.Job.Id)
                 + "|" + (comeback.Challenge == null ? "" : comeback.Challenge.Firm.Id + comeback.Challenge.DaysLeft)
                 + "|" + comeback.LoanDebt.Units + comeback.LoanOverdue
                 + "|" + (comeback.Contest == null ? "" : comeback.Contest.DaysLeft.ToString())
                 + "|" + comeback.DutyDay + "|" + comeback.Satisfaction
                 + "|" + comeback.PassedFirms.Count + "|" + comeback.ContestsWon
+                + "|" + sim.OwnedAssets.Count + "|" + sim.DeskLevel
                 + "|" + sim.Account.Cash.Units / Money.UnitsPerYuan / 1000;
         }
 

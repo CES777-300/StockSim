@@ -16,7 +16,6 @@
   "stampOnSellOnly": true,
   "slippageLotsPerExtraTick": 1000,
   "sessions": [
-    { "open": 570, "close": 690 },
-    { "open": 780, "close": 900 }
+    { "open": 570, "close": 810 }
   ]
 }

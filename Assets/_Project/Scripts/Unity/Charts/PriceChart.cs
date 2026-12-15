@@ -21,14 +21,35 @@ namespace StockSim.Unity
         readonly List<Candle> _candles = new List<Candle>();
         readonly List<ChartMarker> _markers = new List<ChartMarker>();
         readonly List<Rect> _slots = new List<Rect>();
-        readonly Label[] _axis = new Label[4];
+        readonly Label[] _axis = new Label[5];
         readonly Label _lastLabel = new Label();
         IVisualElementScheduledItem _labelJob;
 
         public bool IntradayCandles { get; set; }
         public bool MovingAverages { get; set; }
+        public bool BollingerBands { get; set; }
+        public long CostBasisUnits { get; set; }
+        public long StopLossUnits { get; set; }
+        public long TakeProfitUnits { get; set; }
         bool _minuteMode = true;
         bool LineMode => _minuteMode && !IntradayCandles;
+
+        public static string RsiText(IReadOnlyList<Candle> bars, int period = 14)
+        {
+            if (bars == null || bars.Count <= period) return "—";
+            double gains = 0, losses = 0;
+            int start = bars.Count - period;
+            for (int i = start; i < bars.Count; i++)
+            {
+                long diff = bars[i].Close.Units - bars[i - 1].Close.Units;
+                if (diff > 0) gains += diff;
+                else if (diff < 0) losses -= diff;
+            }
+            if (losses <= 0.0001) return "100.0";
+            double rs = gains / losses;
+            double rsi = 100.0 - 100.0 / (1.0 + rs);
+            return rsi.ToString("0.0");
+        }
 
         static long Average(IReadOnlyList<Candle> bars, int end, int count)
         {
@@ -184,13 +205,12 @@ namespace StockSim.Unity
             Range(out long min, out long max);
             var painter = ctx.painter2D;
 
-            painter.strokeColor = new Color(0.141f, 0.141f, 0.141f, 1f);
+            painter.strokeColor = new Color(0.145f, 0.204f, 0.302f, 0.65f);
             painter.lineWidth = 1f;
-            for (int g = 0; g < 4; g++)
+            for (int g = 0; g < 5; g++)
             {
-                float y = bottom + height * g / 3f;
+                float y = bottom + height * g / 4f;
                 Line(painter, left, y, right, y);
-
             }
 
             for (int i = 1; i < 5; i++)
@@ -202,11 +222,25 @@ namespace StockSim.Unity
             if (_minuteMode && _showPreviousClose && _hasQuote && _previousCloseUnits > 0)
             {
                 float yPrev = Y(_previousCloseUnits, min, max, bottom, height);
-                painter.strokeColor = new Color(0.733f, 0.733f, 0.733f, 0.85f);
+                painter.strokeColor = new Color(0.58f, 0.64f, 0.72f, 0.75f);
                 painter.lineWidth = 1.2f;
                 for (float x = left; x < right; x += 10f)
                     Line(painter, x, yPrev, Mathf.Min(x + 5f, right), yPrev);
             }
+
+            // 持仓成本线 / 止损线 / 止盈线可视化
+            void DrawGuideLine(long units, Color col)
+            {
+                if (units <= 0 || units < min || units > max) return;
+                float yGuide = Y(units, min, max, bottom, height);
+                painter.strokeColor = col;
+                painter.lineWidth = 1.3f;
+                for (float x = left; x < right; x += 12f)
+                    Line(painter, x, yGuide, Mathf.Min(x + 7f, right), yGuide);
+            }
+            DrawGuideLine(CostBasisUnits, new Color(0.98f, 0.75f, 0.14f, 0.80f));
+            DrawGuideLine(StopLossUnits, new Color(0.96f, 0.34f, 0.42f, 0.88f));
+            DrawGuideLine(TakeProfitUnits, new Color(0.13f, 0.83f, 0.52f, 0.88f));
 
             int capacity = _window < 1 ? 1 : _window;
             float slot = width / capacity;
@@ -225,7 +259,7 @@ namespace StockSim.Unity
                 Vector2 Point(int i) => new Vector2(left + slot * (i + 0.5f),
                     Y(_candles[_windowStart + i].Close.Units, min, max, bottom, height));
                 Vector2 last = Point(_visible - 1);
-                painter.fillColor = new Color(0.506f, 0.506f, 0.506f, 0.13f);
+                painter.fillColor = new Color(0.22f, 0.74f, 0.97f, 0.14f);
                 painter.BeginPath();
                 painter.MoveTo(new Vector2(Point(0).x, bottom));
                 for (int i = 0; i < _visible; i++) painter.LineTo(Point(i));
@@ -238,7 +272,7 @@ namespace StockSim.Unity
                 painter.MoveTo(Point(0));
                 for (int i = 1; i < _visible; i++) painter.LineTo(Point(i));
                 if (_visible > 1) painter.Stroke();
-                Dot(painter, last, 8, new Color(0.604f, 0.604f, 0.604f, 0.24f));
+                Dot(painter, last, 8, new Color(0.22f, 0.74f, 0.97f, 0.28f));
                 Dot(painter, last, 4, Desk.Accent);
             }
 
@@ -283,14 +317,58 @@ namespace StockSim.Unity
                 FillRect(painter, center - bodyW * 0.5f, volBottom - Mathf.Max(1f, volH), bodyW, Mathf.Max(1f, volH), vol);
             }
 
+            if (BollingerBands)
+            {
+                const int period = 20;
+                int start = Math.Max(_windowStart, period - 1);
+                if (start < _candles.Count - 1)
+                {
+                    var upperPts = new List<Vector2>();
+                    var lowerPts = new List<Vector2>();
+                    for (int i = start; i < _candles.Count; i++)
+                    {
+                        long mean = Average(_candles, i, period);
+                        double sq = 0;
+                        for (int k = i - period + 1; k <= i; k++)
+                        {
+                            double d = _candles[k].Close.Units - mean;
+                            sq += d * d;
+                        }
+                        long std = (long)Math.Sqrt(sq / period);
+                        long up = Math.Max(min, Math.Min(max, mean + std * 2));
+                        long lo = Math.Max(min, Math.Min(max, mean - std * 2));
+                        float px = left + slot * (i - _windowStart + 0.5f);
+                        upperPts.Add(new Vector2(px, Y(up, min, max, bottom, height)));
+                        lowerPts.Add(new Vector2(px, Y(lo, min, max, bottom, height)));
+                    }
+                    painter.fillColor = new Color(0.22f, 0.74f, 0.97f, 0.08f);
+                    painter.BeginPath();
+                    painter.MoveTo(upperPts[0]);
+                    for (int i = 1; i < upperPts.Count; i++) painter.LineTo(upperPts[i]);
+                    for (int i = lowerPts.Count - 1; i >= 0; i--) painter.LineTo(lowerPts[i]);
+                    painter.ClosePath();
+                    painter.Fill();
+                    painter.strokeColor = new Color(0.22f, 0.74f, 0.97f, 0.50f);
+                    painter.lineWidth = 1.2f;
+                    painter.BeginPath();
+                    painter.MoveTo(upperPts[0]);
+                    for (int i = 1; i < upperPts.Count; i++) painter.LineTo(upperPts[i]);
+                    painter.Stroke();
+                    painter.BeginPath();
+                    painter.MoveTo(lowerPts[0]);
+                    for (int i = 1; i < lowerPts.Count; i++) painter.LineTo(lowerPts[i]);
+                    painter.Stroke();
+                }
+            }
+
             if (MovingAverages)
             {
-                void DrawAverage(int count, float tone)
+                void DrawAverage(int count, Color stroke)
                 {
                     int start = Math.Max(_windowStart, count-1);
                     if (start >= _candles.Count - 1) return;
-                    painter.lineWidth = 1.6f;
-                    painter.strokeColor = new Color(tone, tone, tone);
+                    painter.lineWidth = 1.7f;
+                    painter.strokeColor = stroke;
                     painter.BeginPath();
                     for (int i = start; i < _candles.Count; i++)
                     {
@@ -301,8 +379,9 @@ namespace StockSim.Unity
                     }
                     painter.Stroke();
                 }
-                DrawAverage(5, 0.72f);
-                DrawAverage(20, 0.47f);
+                DrawAverage(5, Desk.Amber);
+                DrawAverage(20, Desk.Accent);
+                DrawAverage(60, Desk.Violet);
             }
 
             for (int i = 0; i < _markers.Count; i++)
@@ -314,23 +393,38 @@ namespace StockSim.Unity
                 if (_markers[i].Headline != null)
                 {
                     float cy = Y(_candles[index].Close.Units, min, max, bottom, height);
-                    Dot(painter, new Vector2(x, cy), 7, Desk.Accent);
-                    Dot(painter, new Vector2(x, cy), 4, Color.black);
+                    Dot(painter, new Vector2(x, cy), 7, Desk.Amber);
+                    Dot(painter, new Vector2(x, cy), 3.8f, Desk.Background);
                     continue;
                 }
                 float y = Y(_markers[i].PriceUnits, min, max, bottom, height);
-                Color mark = _markers[i].Buy ? new Color(0.843f, 0.843f, 0.843f) : new Color(0.788f, 0.788f, 0.788f);
-                FillRect(painter, x - 4f, _markers[i].Buy ? y - 9f : y + 3f, 8f, 6f, mark);
+                Color mark = _markers[i].Buy ? QuoteColors.Up : QuoteColors.Down;
+                painter.fillColor = mark;
+                painter.BeginPath();
+                if (_markers[i].Buy)
+                {
+                    painter.MoveTo(new Vector2(x, y + 3f));
+                    painter.LineTo(new Vector2(x - 5.5f, y + 12f));
+                    painter.LineTo(new Vector2(x + 5.5f, y + 12f));
+                }
+                else
+                {
+                    painter.MoveTo(new Vector2(x, y - 3f));
+                    painter.LineTo(new Vector2(x - 5.5f, y - 12f));
+                    painter.LineTo(new Vector2(x + 5.5f, y - 12f));
+                }
+                painter.ClosePath();
+                painter.Fill();
             }
             if (_hover >= 0 && _hover < _visible)
             {
                 float x = left + slot * (_hover + 0.5f);
                 float y = Y(_candles[_windowStart + _hover].Close.Units, min, max, bottom, height);
-                painter.strokeColor = new Color(0.808f, 0.808f, 0.808f, 0.65f);
+                painter.strokeColor = new Color(0.56f, 0.78f, 0.96f, 0.55f);
                 painter.lineWidth = 1;
                 Line(painter, x, top, x, volBottom);
                 Line(painter, left, y, right, y);
-                Dot(painter, new Vector2(x, y), 4, Desk.Ink);
+                Dot(painter, new Vector2(x, y), 4.5f, Desk.Accent);
             }
         }
 
@@ -370,10 +464,10 @@ namespace StockSim.Unity
             }
             float height = PlotHeight(top, bottom);
             Range(out long min, out long max);
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 5; i++)
             {
-                long units = min + (max - min) * i / 3;
-                float y = bottom + height * i / 3f;
+                long units = min + (max - min) * i / 4;
+                float y = bottom + height * i / 4f;
                 _axis[i].style.display = _hasQuote && Mathf.Abs(y - Y(_lastUnits, min, max, bottom, height)) < 19
                     ? DisplayStyle.None : DisplayStyle.Flex;
                 _axis[i].text = Money.FromUnits(units).ToYuanString();
@@ -385,12 +479,15 @@ namespace StockSim.Unity
             {
                 float yLast = Y(_lastUnits, min, max, bottom, height);
                 _lastLabel.text = Money.FromUnits(_lastUnits).ToYuanString();
-                _lastLabel.style.color = Color.black;
-                _lastLabel.style.backgroundColor = Color.white;
-                _lastLabel.style.paddingLeft = _lastLabel.style.paddingRight = 5;
-                _lastLabel.style.fontSize = 14;
+                long delta = _lastUnits - _previousCloseUnits;
+                _lastLabel.style.color = delta == 0 ? Desk.Background : Color.white;
+                _lastLabel.style.backgroundColor = delta == 0 ? Desk.Accent : QuoteColors.ForChange(delta);
+                _lastLabel.style.borderTopLeftRadius = _lastLabel.style.borderTopRightRadius =
+                    _lastLabel.style.borderBottomLeftRadius = _lastLabel.style.borderBottomRightRadius = 3;
+                _lastLabel.style.paddingLeft = _lastLabel.style.paddingRight = 6;
+                _lastLabel.style.fontSize = 13;
                 _lastLabel.style.left = right + 4f;
-                _lastLabel.style.top = yLast - 8f;
+                _lastLabel.style.top = yLast - 9f;
                 _lastLabel.style.display = DisplayStyle.Flex;
             }
             else

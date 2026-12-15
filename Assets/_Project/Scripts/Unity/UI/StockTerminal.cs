@@ -32,6 +32,7 @@ namespace StockSim.Unity
         readonly Label _priceSort = new Label("最新");
         readonly Label _maReadout = new Label();
         readonly Button _ma = Btn("MA");
+        readonly Button _boll = Btn("BOLL");
         readonly Button _expand = Btn("放大");
         readonly VisualElement _ledger = Desk.Box("ledger");
         readonly ScrollView _positionsTable = new ScrollView();
@@ -40,7 +41,7 @@ namespace StockSim.Unity
         GameSimulation _current;
         int _filter, _sort;
         string _symbolKey;
-        int _placed = -1, _executed = -1, _dayId = -1;
+        int _placed = -1, _executed = -1, _dayId = -1, _newestOrderId = -1;
         string _selected;
         int _held = -1;
         VisualElement _leftPane, _depthPane, _ticketPane;
@@ -132,16 +133,9 @@ namespace StockSim.Unity
 
         public void ConfirmSwitch(GameSimulation sim, string ticker, Action<string> open)
         {
-            if (sim.OpenOrders.Count == 0 || ticker == sim.ActiveTicker) { open(ticker); return; }
-            Desk.Modal(_root, close =>
-            {
-                var box = Col("dialog");
-                box.Add(Desk.Text("切换前撤销委托？", "headline"));
-                box.Add(Desk.Text("当前有 " + sim.OpenOrders.Count + " 笔未成交委托。切换品种会撤销这些委托。"));
-                box.Add(Desk.Action("撤单并切换", () => { close(); open(ticker); }, "primary"));
-                box.Add(Desk.Action("留在当前品种", close));
-                return box;
-            });
+            // 委托现已按品种独立挂单，切换股票不再撤销未成交委托，直接流畅切换。
+            if (ticker == sim.ActiveTicker) return;
+            open(ticker);
         }
 
         VisualElement BuildSymbols()
@@ -238,12 +232,14 @@ namespace StockSim.Unity
             readonly VisualElement _bar = Desk.Box("depth-bar");
             readonly Label _price = new Label(), _size = new Label();
             readonly Side _side;
+            readonly bool _ask;
             readonly int _level;
             string _value;
 
             public DepthRow(int level, bool ask, Action<string> setLimit)
             {
                 _level = level;
+                _ask = ask;
                 _side = ask ? Side.Buy : Side.Sell;
                 Root = new Button(() => { if (_value != null) setLimit(_value); }) { name = (ask ? "ask-" : "bid-") + level };
                 Root.AddToClassList("depth-line");
@@ -253,30 +249,47 @@ namespace StockSim.Unity
                 _size.AddToClassList("cell");
                 Root.Add(_price);
                 Root.Add(_size);
-                _bar.style.width = Length.Percent(level * 18);
-                _bar.style.backgroundColor = ask ? new Color(1,1,1,0.06f) : new Color(1,1,1,0.12f);
                 _bar.pickingMode = PickingMode.Ignore;
+            }
+
+            public int Shares { get; private set; }
+
+            public void Scale(int maximum)
+            {
+                _bar.style.width = Length.Percent(96f * Shares / Math.Max(1, maximum));
             }
 
             public void Bind(GameSimulation sim)
             {
-                var band = sim.EstimateBand(_side, _level);
-                _value = band?.Price.ToYuanString();
+                OrderBook live = sim.EnsureLiveOrderBook();
+                var levels = _ask ? live.Asks : live.Bids;
+                int idx = _level - 1;
+                bool has = idx < levels.Count;
+                int qty = has ? levels[idx].Quantity : 0;
+                Money px = has ? levels[idx].Price : Money.Zero;
+                int mine = has ? sim.PlayerRestingShares(_ask ? Side.Sell : Side.Buy, px) : 0;
+                Shares = qty;
+                _value = has ? px.ToYuanString() : null;
                 _price.text = _value ?? "—";
-                _size.text = !band.HasValue ? "—" : band.Value.Capped ? "不限" : band.Value.Shares.ToString("N0");
-                _bar.visible = band.HasValue;
-                Root.SetEnabled(band.HasValue);
-                Root.tooltip = !band.HasValue ? "该方向暂无更多价位" : "点击填入限价 " + _value + "    /    按本市场滑点规则估算";
+                Color tone = _ask ? QuoteColors.Down : QuoteColors.Up;
+                _price.style.color = has ? tone : Desk.Muted;
+                _bar.style.backgroundColor = new Color(tone.r, tone.g, tone.b, mine > 0 ? 0.30f : 0.15f);
+                _size.text = !has ? "—" : (mine > 0 ? qty.ToString("N0") + " [我]" : qty.ToString("N0"));
+                _bar.visible = has;
+                Root.SetEnabled(has);
+                Root.tooltip = !has
+                    ? (_ask ? "涨停或卖盘枯竭，该档暂无卖单" : "跌停或买盘枯竭，该档暂无买单")
+                    : "实时撮合盘口 · 点击填入限价 " + _value + (mine > 0 ? "（含你挂单 " + mine + " 股）" : "");
             }
         }
 
         VisualElement BuildDepth()
         {
             var box = Col("depth-pane");
-            var cap = Desk.Text("五档盘口     /    模拟", "strip-title");
-            cap.tooltip = "按游戏市价成交规则估算价位与累计数量上限。点击价格填入限价。";
+            var cap = Desk.Text("实时五档     /    撮合", "strip-title");
+            cap.tooltip = "由持久化十档撮合引擎实时维护：成交真实消耗深度，涨跌停显示封单墙，玩家限价单以 [我] 标注。点击价位填入限价。";
             box.Add(cap);
-            box.Add(Columns("table-head", "档位", "价格", "累计量"));
+            box.Add(Columns("table-head", "档位", "价格", "挂单量"));
             for (int i = 5; i >= -5; i--)
             {
                 if (i == 0)
@@ -312,7 +325,13 @@ namespace StockSim.Unity
 
         void RefreshDepth()
         {
-            foreach (var row in _depth) row.Bind(_current);
+            int maximum = 1;
+            foreach (var row in _depth)
+            {
+                row.Bind(_current);
+                maximum = Math.Max(maximum, row.Shares);
+            }
+            foreach (var row in _depth) row.Scale(maximum);
             _mid.text = _current.Market.Prices.Last.ToYuanString();
             int change = _current.FindBook(_current.ActiveTicker).ChangeBps();
             _midChange.text = Signed(change);
@@ -354,11 +373,21 @@ namespace StockSim.Unity
             }
             toolbar.Add(_daily);
             toolbar.Add(_ma);
-            _ma.tooltip = "5 期与 20 期收盘均线";
+            _ma.tooltip = "MA5(黄) / MA20(青) / MA60(紫) 均线与 RSI(14)";
             _ma.clicked += () =>
             {
+                SoundDesk.PlayClick();
                 Chart.MovingAverages = !Chart.MovingAverages;
                 On(_ma, Chart.MovingAverages);
+                ChartChanged?.Invoke();
+            };
+            toolbar.Add(_boll);
+            _boll.tooltip = "20 期布林带通道（±2σ）";
+            _boll.clicked += () =>
+            {
+                SoundDesk.PlayClick();
+                Chart.BollingerBands = !Chart.BollingerBands;
+                On(_boll, Chart.BollingerBands);
                 ChartChanged?.Invoke();
             };
             var space = new VisualElement();
@@ -445,7 +474,7 @@ namespace StockSim.Unity
             }
             var portfolio = Row("ledger-page");
             portfolio.Add(Table("我的持仓", _positionsTable, "品种", "数量", "成本", "现价", "浮动盈亏"));
-            portfolio.Add(Table("未成交委托", _ordersTable, "时间", "方向", "数量", "限价", "操作"));
+            portfolio.Add(Table("未成交委托", _ordersTable, "时间", "代码", "类型", "数量", "价格", "操作"));
             portfolio.Add(Table("今日成交", _fillsTable, "时间", "代码", "方向", "数量", "成交价", "费用"));
             Tab("交易记录", portfolio);
             var detail = Row("ledger-page");
@@ -475,8 +504,10 @@ namespace StockSim.Unity
             RefreshDepth();
             int orders = sim.OpenOrders.Count;
             int fills = sim.TodayFills.Count;
-            if (changed || orders != _placed || fills != _executed)
+            int newestOrder = orders == 0 ? -1 : sim.OpenOrders[orders - 1].Id;
+            if (changed || orders != _placed || fills != _executed || newestOrder != _newestOrderId)
             {
+                _newestOrderId = newestOrder;
                 _ordersTable.Clear();
                 _fillsTable.Clear();
                 if (orders == 0) _ordersTable.Add(Desk.Text("暂无挂单", "table-empty"));
@@ -484,9 +515,13 @@ namespace StockSim.Unity
                 for (int i = orders - 1; i >= 0; i--)
                 {
                     var o = sim.OpenOrders[i];
-                    var row = Columns("ledger-line", MinuteAt(o.MinuteOfDay), o.Side == Side.Buy ? "买入" : "卖出",
+                    string kind = o.Type == OrderType.StopLoss ? "止损"
+                        : o.Type == OrderType.TakeProfit ? "止盈"
+                        : o.Side == Side.Buy ? "限买" : "限卖";
+                    string code = string.IsNullOrEmpty(o.Ticker) ? sim.ActiveTicker : o.Ticker;
+                    var row = Columns("ledger-line", MinuteAt(o.MinuteOfDay), code, kind,
                         o.Quantity.ToString(), o.LimitPrice.ToYuanString());
-                    var cancel = Desk.Action("撤单", () => CancelRequested?.Invoke(o.Id), "cancel-line");
+                    var cancel = Desk.Action("撤单", () => { SoundDesk.PlayClick(); CancelRequested?.Invoke(o.Id); }, "cancel-line");
                     cancel.name = "cancel-" + o.Id;
                     row.Add(cancel);
                     _ordersTable.Add(row);
@@ -532,13 +567,31 @@ namespace StockSim.Unity
             _executed = fills;
             _selected = sim.ActiveTicker;
             _dayId = sim.Clock.TradingDayIndex;
+            // 在图表上叠加当前持仓成本线与已挂止损/止盈触发线
+            Chart.CostBasisUnits = sim.Account.Position.Quantity != 0 ? sim.Account.Position.AverageCost.Units : 0;
+            long sl = 0, tp = 0;
+            for (int i = 0; i < sim.OpenOrders.Count; i++)
+            {
+                Order o = sim.OpenOrders[i];
+                if (o.Status != OrderStatus.Open) continue;
+                string code = string.IsNullOrEmpty(o.Ticker) ? sim.ActiveTicker : o.Ticker;
+                if (code != sim.ActiveTicker) continue;
+                if (o.Type == OrderType.StopLoss) sl = o.LimitPrice.Units;
+                else if (o.Type == OrderType.TakeProfit) tp = o.LimitPrice.Units;
+            }
+            Chart.StopLossUnits = sl;
+            Chart.TakeProfitUnits = tp;
         }
 
         public void ChartCaption(IReadOnlyList<Candle> bars)
         {
-            Show(_maReadout, Chart.MovingAverages);
-            if (!Chart.MovingAverages) return;
-            _maReadout.text = "MA 5    " + PriceChart.AverageText(bars, 5) + "          MA 20    " + PriceChart.AverageText(bars, 20);
+            bool show = Chart.MovingAverages || Chart.BollingerBands;
+            Show(_maReadout, show);
+            if (!show) return;
+            _maReadout.text = "MA5 " + PriceChart.AverageText(bars, 5)
+                + "  ·  MA20 " + PriceChart.AverageText(bars, 20)
+                + "  ·  MA60 " + PriceChart.AverageText(bars, 60)
+                + "  ·  RSI14 " + PriceChart.RsiText(bars, 14);
         }
     }
 }

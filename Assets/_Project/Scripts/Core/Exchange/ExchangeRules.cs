@@ -103,6 +103,22 @@ namespace StockSim.Core
             return -1;
         }
 
+        public int MinuteAtSessionIndex(int index)
+        {
+            if (index < 0)
+                return FirstOpenMinute;
+            int offset = index;
+            for (int i = 0; i < Sessions.Length; i++)
+            {
+                SessionWindow window = Sessions[i];
+                int length = window.CloseMinute - window.OpenMinute;
+                if (offset < length)
+                    return window.OpenMinute + offset;
+                offset -= length;
+            }
+            return ReviewMinute - 1;
+        }
+
         public Money LimitUp(Money previousClose)
         {
             return LimitUp(previousClose, LimitBps);

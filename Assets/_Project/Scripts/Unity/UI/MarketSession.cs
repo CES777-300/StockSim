@@ -8,7 +8,7 @@ using StockSim.Core;
 
 namespace StockSim.Unity
 {
-    public sealed class MarketSession : MonoBehaviour
+    public sealed partial class MarketSession : MonoBehaviour
     {
         enum Shell
         {
@@ -18,6 +18,7 @@ namespace StockSim.Unity
             Watch,
             Settings,
             Bank,
+            Outlook,
             Career,
             Saves,
             Help,
@@ -211,6 +212,12 @@ namespace StockSim.Unity
             _queue = new CommandQueue();
             _root = document.rootVisualElement;
             _ui = new MarketView(_root);
+            _ui.Bank.Transact = RunBank;
+            _ui.OutlookClicked += () => { _shell = Shell.Outlook; Refresh(true); };
+            _ui.TaskClicked += OpenTasks;
+            _ui.SettleClicked += ConfirmSettlement;
+            _ui.ReviewShowClicked += () => { _hiddenReviewDay = -1; Refresh(true); };
+            _ui.ReviewHideClicked += () => { _hiddenReviewDay = _sim.RunDay; Refresh(true); };
             _minuteChart = _prefs.DefaultMinute;
             _speed = _prefs.DefaultSpeed;
             _browseExchange = _sim.Rules.Id;
@@ -232,20 +239,40 @@ namespace StockSim.Unity
             _ui.Speed1Clicked += () => SetSpeed(1);
             _ui.Speed4Clicked += () => SetSpeed(4);
             _ui.Speed16Clicked += () => SetSpeed(16);
+            _ui.Speed32Clicked += () => SetSpeed(32);
             _ui.NextEventClicked += SkipToNextEvent;
             _ui.NextOpenClicked += SkipToNextOpen;
             _ui.MinuteClicked += () => SetChart(true);
             _ui.DailyClicked += () => SetChart(false);
             _ui.MarketClicked += () =>
             {
-                _ui.SetMarketMode(true);
+                _ui.SetOrderMode(OrderType.Market);
                 Refresh(false);
             };
             _ui.LimitClicked += () =>
             {
-                _ui.SetMarketMode(false);
+                _ui.SetOrderMode(OrderType.Limit);
                 Refresh(false);
             };
+            _ui.StopLossClicked += () =>
+            {
+                _ui.SetOrderMode(OrderType.StopLoss);
+                Refresh(false);
+            };
+            _ui.TakeProfitClicked += () =>
+            {
+                _ui.SetOrderMode(OrderType.TakeProfit);
+                Refresh(false);
+            };
+            _ui.LeverageSelected += lev =>
+            {
+                _queue.Enqueue(new SetLeverageCommand(lev));
+                CommandResult res = _queue.Drain(_sim);
+                LastMessage = res.Message;
+                if (!res.Ok) SoundDesk.PlayError();
+                Refresh(false);
+            };
+            _ui.FlattenClicked += FlattenPosition;
             _ui.MinusClicked += () => StepQuantity(-_sim.Rules.LotSize);
             _ui.PlusClicked += () => StepQuantity(_sim.Rules.LotSize);
             _ui.AllClicked += () => SetQuantityFraction(1);
@@ -340,24 +367,8 @@ namespace StockSim.Unity
                 _shell = Shell.Growth;
                 Refresh(true);
             };
-            _ui.ToCloseClicked += () =>
-            {
-                _sim.RunToReview();
-                Refresh(true);
-            };
-            _ui.SkipWeekClicked += () =>
-            {
-                for (int i = 0; i < 5; i++)
-                {
-                    if (_sim.Phase == SessionPhase.Trading)
-                        _sim.RunToReview();
-                    if (_ending != null || _sim.Imprisoned)
-                        break;
-                    _sim.AdvanceToNextOpen();
-                    Progress();
-                }
-                Refresh(true);
-            };
+            _ui.ToCloseClicked += () => Jump(PlayerJump.Close);
+            _ui.SkipWeekClicked += () => Jump(PlayerJump.Week);
             _ui.TipOkClicked += () => DismissTip(false);
             _ui.TipsOffClicked += () => DismissTip(true);
             _ui.SectorClicked += sector =>
@@ -427,6 +438,7 @@ namespace StockSim.Unity
             bool entering = _shell != Shell.Stock;
             _priceSeeded = false;
             _shell = Shell.Stock;
+            _ui.OrderFeedback("", true);
             IReadOnlyList<Book> books = _sim.Books;
             for (int i = 0; i < books.Count; i++)
             {
@@ -491,8 +503,16 @@ namespace StockSim.Unity
             while (speed > 0 && _accumulator >= 1f && guard++ < 64 && _sim.Phase == SessionPhase.Trading)
             {
                 _accumulator -= 1f;
-                _sim.Tick();
+                int fills = _sim.TodayFills.Count;
+                int news = _sim.Inbox.Count;
+                if (!_sim.PlayerTick()) break;
                 CheckBriefing();
+                if (DeskPause(fills, news) || _sim.PlayerBlocked)
+                {
+                    _speed = 0;
+                    _accumulator = 0;
+                    break;
+                }
                 if (PausedByPage) break;
             }
             if (_sim.Phase == SessionPhase.Review)
@@ -523,7 +543,7 @@ namespace StockSim.Unity
             Refresh(structural);
         }
 
-        bool PausedByPage => _arcade != null || _ui.DialogOpen || _intro || _ending != null || _shell == Shell.Saves || _shell == Shell.Settings || _shell == Shell.Help || _shell == Shell.Journal || _shell == Shell.Bank || _shell == Shell.Career ||
+        bool PausedByPage => _sim.PlayerBlocked || _shell == Shell.Outlook || _arcade != null || _ui.DialogOpen || _intro || _ending != null || _shell == Shell.Saves || _shell == Shell.Settings || _shell == Shell.Help || _shell == Shell.Journal || _shell == Shell.Bank || _shell == Shell.Career ||
             !string.IsNullOrEmpty(_sim.RegulationNotice) || !string.IsNullOrEmpty(_sim.CareerNotice) ||
             (!_prefs.MuteNews && _briefing && _sim.Inbox.Count > 0);
 
@@ -571,20 +591,13 @@ namespace StockSim.Unity
             return Submit(side);
         }
 
-        public void RunToReview()
-        {
-            _sim.RunToReview();
-            _speed = 0;
-            Refresh(true);
-        }
+        public void RunToReview() => Jump(PlayerJump.Close);
 
         public bool GoToNextOpen()
         {
-            bool ok = _sim.AdvanceToNextOpen();
-            _speed = 0;
-            _priceSeeded = false;
-            Refresh(true);
-            return ok;
+            int day = _sim.RunDay;
+            SkipToNextOpen();
+            return _sim.RunDay > day;
         }
 
         public void ShowMarketBoard(string exchangeId)
@@ -708,13 +721,24 @@ namespace StockSim.Unity
             if (!_sim.Imprisoned && !_sim.Career.GameOver)
                 _profile.Xp += 2;
             if (!wasBankrupt && _stats.EverBankrupt)
+            {
                 Exhibit("破产");
+                SoundDesk.PlayAlert();
+            }
             if (!wasJailed && _stats.EverJailed)
+            {
                 Exhibit("入狱");
+                SoundDesk.PlayAlert();
+            }
             if (!wasLiquidated && _stats.EverLiquidated)
+            {
                 Exhibit("强平");
+                SoundDesk.PlayAlert();
+            }
 
             List<string> unlocked = Milestones.Achieved(_sim, _stats, _profile);
+            if (unlocked.Count > 0)
+                SoundDesk.PlayFanfare();
             for (int i = 0; i < unlocked.Count; i++)
             {
                 _achievements.Unlock(unlocked[i]);
@@ -926,9 +950,17 @@ namespace StockSim.Unity
                 _profile.Researched.Add(research.Ticker);
                 _profile.Xp += 5;
             }
+            if (result.Ok && (command is BuyAssetCommand || command is SellAssetCommand))
+            {
+                SoundDesk.PlayProfit();
+                _ui.ShowJuice(result.Message, true);
+            }
             if (result.Ok && command is ServeSentenceCommand)
                 Progress();
             _ui.Bank.Invalidate();
+            if (result.Ok && (command is VerdictCommand || command is VaultCommand || command is CareerActionCommand))
+                AutoSave();
+            _ui.Outlook.Invalidate();
             _ui.Career.Invalidate();
             Refresh(true);
             return result;
@@ -983,30 +1015,92 @@ namespace StockSim.Unity
             {
                 LastMessage = "数量不是整数";
                 Refresh(false);
+                _ui.OrderFeedback(LastMessage, false);
                 return CommandResult.Fail(LastMessage);
             }
 
-            if (side == Side.Sell && (shortSale ? _sim.Account.Position.Quantity > 0
+            if (side == Side.Sell && _ui.OrderMode == OrderType.Market && (shortSale ? _sim.Account.Position.Quantity > 0
                 : quantity > _sim.Account.Position.AvailableToSell))
             {
                 LastMessage = shortSale ? "仍有多头持仓" : "可卖数量不足，卖出不会自动开空";
+                SoundDesk.PlayError();
                 Refresh(false);
+                _ui.OrderFeedback(LastMessage, false);
+                return CommandResult.Fail(LastMessage);
+            }
+            if (side == Side.Sell && _ui.OrderMode == OrderType.Limit && (shortSale ? _sim.Account.Position.Quantity > 0
+                : quantity > _sim.Account.Position.AvailableToSell))
+            {
+                LastMessage = shortSale ? "仍有多头持仓" : "可卖数量不足，卖出不会自动开空";
+                SoundDesk.PlayError();
+                Refresh(false);
+                _ui.OrderFeedback(LastMessage, false);
                 return CommandResult.Fail(LastMessage);
             }
             long limitUnits = 0;
             if (!_ui.IsMarket && (!TryParseYuan(_ui.LimitText, out limitUnits) || limitUnits <= 0))
             {
-                LastMessage = "限价格式应为 12.34";
+                LastMessage = "价格格式应为 12.34";
+                SoundDesk.PlayError();
                 Refresh(false);
+                _ui.OrderFeedback(LastMessage, false);
                 return CommandResult.Fail(LastMessage);
             }
 
-            var command = new PlaceOrderCommand(side, _ui.IsMarket ? OrderType.Market : OrderType.Limit, quantity, limitUnits);
+            int before = _sim.TodayFills.Count;
+            var command = new PlaceOrderCommand(side, _ui.OrderMode, quantity, limitUnits);
             _queue.Enqueue(command);
             CommandResult result = _queue.Drain(_sim);
             LastMessage = result.Message;
+            if (result.Ok)
+            {
+                var fill = _sim.TodayFills.Count > before ? _sim.TodayFills[_sim.TodayFills.Count - 1] : null;
+                if (fill != null && fill.ClosedPnl.HasValue)
+                {
+                    Money net = fill.ClosedPnl.Value;
+                    LastMessage = fill.Ticker + "    平仓 " + fill.Quantity + " 股    净损益 " + net.ToSignedYuanString() +
+                        " 元，已扣费用 " + (fill.OpeningFee + fill.Fee).ToYuanString() + " 元";
+                    if (net.Units > 0) SoundDesk.PlayProfit(); else SoundDesk.PlaySell();
+                }
+                else
+                {
+                    if (side == Side.Buy) SoundDesk.PlayBuy();
+                    else SoundDesk.PlaySell();
+                }
+            }
+            else
+            {
+                SoundDesk.PlayError();
+            }
+            _ui.OrderFeedback(LastMessage, result.Ok);
             Refresh(true);
             return result;
+        }
+
+        void FlattenPosition()
+        {
+            var pos = _sim.Account.Position;
+            if (pos.Quantity == 0)
+            {
+                LastMessage = "当前品种无持仓";
+                SoundDesk.PlayError();
+                Refresh(false);
+                return;
+            }
+            Side closeSide = pos.Quantity > 0 ? Side.Sell : Side.Buy;
+            int qty = pos.Quantity > 0 ? pos.AvailableToSell : -pos.Quantity;
+            if (qty <= 0)
+            {
+                LastMessage = "T+1 锁仓中，今日无可平仓位";
+                SoundDesk.PlayError();
+                Refresh(false);
+                return;
+            }
+            _queue.Enqueue(new PlaceOrderCommand(closeSide, OrderType.Market, qty, 0));
+            CommandResult res = _queue.Drain(_sim);
+            LastMessage = res.Message;
+            if (res.Ok) SoundDesk.PlaySell(); else SoundDesk.PlayError();
+            Refresh(true);
         }
 
         void StepQuantity(int delta)
@@ -1040,37 +1134,76 @@ namespace StockSim.Unity
             Refresh(false);
         }
 
-        /// <summary>合规技能：告诉你平静几天能降一档。</summary>
+        /// <summary>合规技能（1/2/3 级分层）：明日预估、平静降档天数、立案倒计时与红线提醒。</summary>
         string ComplianceHint()
         {
-            if (Skills.Level(_sim.SkillLevels, Skills.Compliance) < 1 || _sim.Regulation == null || _sim.Imprisoned)
+            int lv = Skills.Level(_sim.SkillLevels, Skills.Compliance);
+            if (lv < 1 || _sim.Regulation == null || _sim.Imprisoned)
                 return "";
             RegulationRules rules = _sim.Regulation.Rules;
             int attention = _sim.Regulation.Attention;
-            int[] steps = { rules.InvestigationAttention, rules.ShortRestrictedAttention, rules.InquiryAttention, rules.WindowGuidanceAttention };
-            for (int i = 0; i < steps.Length; i++)
+            string hint = "";
+            if (_sim.NationalTeamActive)
+                hint += " · 平准基金护盘中";
+            if (lv >= 2)
             {
-                if (attention < steps[i])
-                    continue;
-                int decay = Mathf.Max(1, rules.CalmDecay);
-                int days = (attention - steps[i]) / decay + 1;
-                return " · 平静 " + days + " 天可降到 " + steps[i] + " 以下";
+                int[] steps = { rules.InvestigationAttention, rules.ShortRestrictedAttention, rules.InquiryAttention, rules.WindowGuidanceAttention };
+                for (int i = 0; i < steps.Length; i++)
+                {
+                    if (attention < steps[i])
+                        continue;
+                    int decay = Mathf.Max(1, rules.CalmDecay);
+                    int days = (attention - steps[i]) / decay + 1;
+                    hint += " · 平静 " + days + " 天可降到 " + steps[i] + " 以下";
+                    break;
+                }
             }
-            return "";
+            else if (attention >= rules.WindowGuidanceAttention)
+            {
+                hint += " · 持续空仓明日将上调关注";
+            }
+            if (lv >= 3 && _sim.Regulation.CountdownActive)
+                hint += " · 立案红线剩余 " + _sim.Regulation.CountdownDaysRemaining + " 天";
+            return hint;
         }
 
-        /// <summary>做空进阶：你的空单占流通盘多少。</summary>
+        /// <summary>做空进阶（1/2/3 级分层）：精确占比（修复净值/流通盘混用Bug）、实时强平预警价、逼空风险雷达。</summary>
         string ShortHint(Book book)
         {
-            if (Skills.Level(_sim.SkillLevels, Skills.ShortCraft) < 1 || book == null || book.Ticker != _sim.ActiveTicker)
+            int lv = Skills.Level(_sim.SkillLevels, Skills.ShortCraft);
+            if (lv < 1 || book == null || book.Ticker != _sim.ActiveTicker)
                 return "";
-            int shortShares = -_sim.Account.Position.Quantity;
-            if (shortShares <= 0 || book.FloatShares <= 0)
-                return "\n空头：你没有空单。";
-            long bps = shortShares * 10000L / book.FloatShares;
-            string line = "\n空头：你的空单占流通盘 " + (bps / 100) + "." + (bps % 100).ToString("00") + "%";
-            if (book.Rules.Id == "dongfang" && _sim.Regulation != null)
-                line += "（超过 " + (_sim.Regulation.Rules.LargeShortBps / 100) + "% 会被重点关注）";
+            var pos = _sim.Account.Position;
+            int shortShares = -pos.Quantity;
+            string line = "";
+            if (shortShares > 0 && book.FloatShares > 0)
+            {
+                long floatBps = shortShares * 10000L / book.FloatShares;
+                long shortVal = book.Engine.Prices.Last.Units * shortShares;
+                long eqUnits = Math.Max(1L, _sim.Equity().Units);
+                long eqBps = shortVal * 10000L / eqUnits;
+                line += "\n空头：占流通盘 " + (floatBps / 100) + "." + (floatBps % 100).ToString("00") + "% / 占净值 "
+                    + (eqBps / 100) + "." + (eqBps % 100).ToString("00") + "%";
+                if (book.Rules.Id == "dongfang" && _sim.Regulation != null)
+                    line += "（流通盘超 " + (_sim.Regulation.Rules.ScoreExemptBps / 100) + "% 涨关注，净值超 "
+                        + (_sim.Regulation.Rules.LargeShortBps / 100) + "% 算大额空单）";
+                if (lv >= 2 && pos.MarginUnits > 0)
+                {
+                    long liqUnits = (pos.CostUnits + pos.MarginUnits / 2L) / shortShares;
+                    line += "\n强平预警价：涨至 " + Money.FromUnits(liqUnits).ToYuanString() + " 元触发强制平仓";
+                }
+            }
+            else if (pos.Quantity > 0 && pos.MarginUnits > 0 && lv >= 2)
+            {
+                long liqUnits = Math.Max(0L, (pos.CostUnits - pos.MarginUnits / 2L) / pos.Quantity);
+                line += "\n杠杆多头强平预警价：跌破 " + Money.FromUnits(liqUnits).ToYuanString() + " 元触发强平";
+            }
+            else
+            {
+                line += "\n空头：当前无空单。";
+            }
+            if (lv >= 3 && book.Drivers != null && book.Drivers.SqueezeScore > 0)
+                line += "\n逼空雷达：拥挤风险 " + book.Drivers.SqueezeScore + "/100（谨慎追空）";
             return line;
         }
 
@@ -1134,7 +1267,10 @@ namespace StockSim.Unity
                 if (_sandbox == null && !string.IsNullOrEmpty(latest.ArchetypeId))
                     _profile.NewsKinds.Add(latest.ArchetypeId);
                 if (latest.Major || latest.IsSocial || latest.Ticker == _sim.ActiveTicker)
+                {
                     _briefing = true;
+                    SoundDesk.PlayNews();
+                }
             }
             if (morning) _briefing = true;
         }
@@ -1222,6 +1358,8 @@ namespace StockSim.Unity
                 _ui.ShowWatch(books, _prefs);
             else if (_shell == Shell.Settings)
                 _ui.ShowSettings();
+            else if (_shell == Shell.Outlook)
+                _ui.ShowOutlook(_sim);
             else if (_shell == Shell.Bank)
                 _ui.ShowBank(_sim, (bank, kind) => RunBank(new OpenBankCardCommand(bank, kind)), (bank, kind) => RunBank(new UseBankCardCommand(bank, kind)), () => RunBank(new EmigrateCommand()));
             else if (_shell == Shell.Career)
@@ -1253,14 +1391,14 @@ namespace StockSim.Unity
             long basis = last.Units;
             if (!_ui.IsMarket && !TryParseYuan(_ui.LimitText, out basis)) return 0;
             long budget = _sim.Account.Spendable.Units;
-            if (basis <= 0 || budget <= 0) return 0;
-            int low = 0, high = (int)Math.Min(int.MaxValue / lot, budget / basis / lot);
+            if (basis <= 0 || last.Units <= 0 || budget <= 0) return 0;
+            int low = 0, high = (int)Math.Min(int.MaxValue / lot, budget / Math.Min(basis, last.Units) / lot);
             while (low < high)
             {
                 int mid = low + (int)(((long)high - low + 1) / 2);
                 int quantity = mid * lot;
-                Money price = _ui.IsMarket ? OrderExecutor.MarketFillPrice(last, Side.Buy, quantity, _sim.Rules,
-                    _sim.Market.Prices.LimitUpPrice, _sim.Market.Prices.LimitDownPrice) : Money.FromUnits(basis);
+                Money price = _ui.IsMarket ? _sim.QuoteFill(Side.Buy, quantity)
+                    : _sim.QuoteLimit(Side.Buy, quantity, Money.FromUnits(basis));
                 if (price.Units <= budget / quantity && (price * quantity + _sim.TradeFee(price * quantity, Side.Buy)).Units <= budget)
                     low = mid;
                 else
@@ -1281,9 +1419,8 @@ namespace StockSim.Unity
                 text += "\n请填写有效的委托价格。";
             else
             {
-                if (_ui.IsMarket)
-                    price = OrderExecutor.MarketFillPrice(last, Side.Buy, qty, _sim.Rules,
-                        _sim.Market.Prices.LimitUpPrice, _sim.Market.Prices.LimitDownPrice).Units;
+                price = (_ui.IsMarket ? _sim.QuoteFill(Side.Buy, qty)
+                    : _sim.QuoteLimit(Side.Buy, qty, Money.FromUnits(price))).Units;
                 if (price > 0 && price <= long.MaxValue / qty / 1000)
                 {
                     Money amount = Money.FromUnits(price * qty);
@@ -1313,30 +1450,98 @@ namespace StockSim.Unity
             Refresh(true);
         }
 
-        void SkipToNextEvent()
+        void SkipToNextEvent() => Jump(PlayerJump.NextEvent);
+        void SkipToNextOpen() => Jump(PlayerJump.Open);
+
+        bool DeskPause(int fills, int news)
         {
-            bool ok = _sim.AdvanceToNextEvent();
-            LastMessage = ok ? "已快进到下一个事件" : "后面没有事件了";
-            _speed = ok ? 1 : _speed;
-            _accumulator = 0f;
-            // 主动跳到新闻，就当场看，不等明天早报。
-            CheckBriefing();
-            _briefing = ok;
+            int level = Skills.Level(_sim.SkillLevels, Skills.Efficiency);
+            if (level >= 1 && _prefs.PauseOnFill && _sim.TodayFills.Count > fills)
+            {
+                LastMessage = "挂单已成交，已暂停";
+                return true;
+            }
+            if (level >= 2 && _prefs.PauseOnNews)
+                for (int i = news; i < _sim.Inbox.Count; i++)
+                {
+                    var item = _sim.Inbox[i];
+                    if (item.Major && !string.IsNullOrEmpty(item.Ticker) && _sim.HasPosition(item.Ticker))
+                    {
+                        LastMessage = "持仓重大消息，已暂停";
+                        return true;
+                    }
+                }
+            return false;
+        }
+
+        void Jump(PlayerJump dest)
+        {
+            if (_ui.DialogOpen || _arcade != null || _sim.Finished) return;
+            _speed = 0;
+            _accumulator = 0;
+            _priceSeeded = false;
+            int fills = _sim.TodayFills.Count;
+            int news = _sim.Inbox.Count;
+            int day = _sim.RunDay;
+            var why = _sim.AdvancePlayer(dest, () =>
+            {
+                TrackFills();
+                Progress();
+                fills = 0;
+            }, () => _ending != null || !string.IsNullOrEmpty(_sim.CareerNotice) ||
+                !string.IsNullOrEmpty(_sim.RegulationNotice) || DeskPause(fills, news));
+            switch (why)
+            {
+                case JumpStop.Event: LastMessage = "已到下一事件"; _briefing = true; break;
+                case JumpStop.Case: LastMessage = "调查即将截稿"; _shownDeadline = false; break;
+                case JumpStop.Decision: LastMessage = "剧情等待决定"; _shownTaskDay = -1; break;
+                case JumpStop.Ready: LastMessage = "全部条件达成，可以提前结算"; break;
+                case JumpStop.Nothing: LastMessage = "暂无更多可推进的内容"; break;
+                case JumpStop.Risk: break;
+                default: LastMessage = _sim.Phase == SessionPhase.Review ? "已收盘" : "已开盘"; break;
+            }
+            if (_sim.Phase == SessionPhase.Review) _hiddenReviewDay = -1;
+            if (_sim.RunDay != day || _sim.Phase == SessionPhase.Review) AutoSave();
             Refresh(true);
         }
 
-        void SkipToNextOpen()
+        void UpdateScanner()
         {
-            bool ok = _sim.AdvanceToNextOpen();
-            LastMessage = ok ? "已到下一次开盘" : "无法前进";
-            _speed = 0;
-            _accumulator = 0f;
-            _priceSeeded = false;
-            Refresh(true);
+            if (_sim.DeskLevel < 1)
+            {
+                _ui.SetScanner(null, null);
+                return;
+            }
+            Book hot = null;
+            int bestScore = 0;
+            for (int i = 0; i < _sim.Books.Count; i++)
+            {
+                Book b = _sim.Books[i];
+                if (b.Drivers == null || string.IsNullOrEmpty(b.Drivers.RegimeTag))
+                    continue;
+                int score = Math.Abs(b.ChangeBps()) + b.Drivers.SqueezeScore * 12;
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    hot = b;
+                }
+            }
+            if (hot == null)
+                _ui.SetScanner(null, null);
+            else
+                _ui.SetScanner(hot.Ticker, hot.Name + " " + hot.Drivers.RegimeTag + " " + Percent(hot.ChangeBps()));
         }
 
         void SetSpeed(int speed)
         {
+            if (speed > 0 && _sim.PlayerBlocked) { OpenTasks(); return; }
+            if (speed > 0 && (_shell == Shell.Bank || _shell == Shell.Journal || _shell == Shell.Outlook ||
+                _shell == Shell.Career || _shell == Shell.Settings || _shell == Shell.Saves || _shell == Shell.Help))
+            {
+                _shell = Shell.Stock;
+                ShowIdentity();
+                Refresh(true);
+            }
             if (speed > 1 && _prefs.ForceEventSpeed && _sim.ShouldForceNormalSpeed)
                 speed = 1;
             _speed = speed;
@@ -1372,8 +1577,27 @@ namespace StockSim.Unity
 
             StockSim.Core.Position position = _sim.Account.Position;
             Money equity = _sim.Equity();
-            _ui.SetAccount(_sim.Account.Cash, _sim.Account.Spendable, equity);
+            _ui.SetAccount(_sim.Account.Cash, _sim.TradableSpendable, equity);
             _ui.SetPosition(position.Quantity, position.AvailableToSell, position.AverageCost, position.UnrealizedPnl(last));
+            _ui.SetLeverageState(_sim.EffectiveLeverage(_sim.Rules), _sim.MaxLeverageFor(_sim.Rules));
+
+            Book active = _sim.FindBook(_sim.ActiveTicker);
+            string regime = "";
+            bool urgentRegime = false;
+            if (_sim.NationalTeamActive && _sim.Rules.Id == "dongfang")
+            {
+                regime = "平准基金护盘";
+                urgentRegime = true;
+            }
+            else if (active?.Drivers != null && !string.IsNullOrEmpty(active.Drivers.RegimeTag))
+            {
+                if (Skills.Level(_sim.SkillLevels, Skills.Feel) >= 3 || active.Drivers.RegimeTag == "打板封单" || active.Drivers.RegimeTag == "恐慌踩踏")
+                {
+                    regime = active.Drivers.RegimeTag;
+                    urgentRegime = regime == "打板封单" || regime == "逼空行情" || regime == "恐慌踩踏";
+                }
+            }
+            _ui.SetRegime(regime, urgentRegime);
 
             if (_shell == Shell.Stock) PreviewTicket(position);
             CheckBriefing();
@@ -1392,17 +1616,15 @@ namespace StockSim.Unity
                 speedName = "收盘";
             else if (_prefs.ForceEventSpeed && _sim.ShouldForceNormalSpeed && displayedSpeed > 1)
                 speedName = "1x（事件附近限速）";
-            long profit = equity.Units - _sim.StartingCash.Units;
-            string mentor = _sim.Chapter != null ? _sim.Chapter.Title + "   第 " + _sim.RunDay + "/" + _sim.Chapter.Days + " 天" : _sim.GoalProfit.Units > 0 && profit >= _sim.GoalProfit.Units
-                ? "导师：这单可以转正"
-                : "导师任务：账户再涨" + Money.FromUnits(_sim.GoalProfit.Units - profit).ToYuanString();
-            string who = _sim.Banking.Resident ? _sim.Banking.Label(_sim.BankBook) + "    " : "";
-            _ui.SetStatus(who + "全市场 " + Percent(AverageChangeBps()) + "    " + mentor + "    " + speedName + (string.IsNullOrEmpty(LastMessage) ? "" : "    " + LastMessage));
+            _ui.Objectives(_sim);
+            string national = _sim.NationalTeamActive ? "  │  平准基金入场" : "";
+            _ui.SetStatus(speedName + "  │  " + (string.IsNullOrEmpty(LastMessage)
+                ? "全市场 " + Percent(AverageChangeBps()) + national : LastMessage));
+            UpdateScanner();
             _ui.SetAttentionVisible(_prefs.ShowAttention && _sim.Regulation != null);
             _ui.SetReport(_sim.ActiveEarnings);
             CareerText = CareerLine();
-            Book active = _sim.FindBook(_sim.ActiveTicker);
-            bool canResearch = active != null && _sim.Clock.TradingDayIndex - active.ResearchDay >= GameSimulation.ResearchCooldownDays;
+            bool canResearch = active != null && _sim.Clock.TradingDayIndex - active.ResearchDay >= _sim.EffectiveResearchCooldown;
             _ui.SetCompany(CompanyText(active), "调研（" + _sim.ResearchFee.ToYuanString() + " 元）", canResearch);
             _ui.SetCareer(CareerText);
             if (_sim.Regulation != null)
@@ -1432,35 +1654,19 @@ namespace StockSim.Unity
             {
                 _minuteChart = true;
                 _ui.SetChartMode(true);
-                DayReview review = _sim.BuildReview();
-                var body = new StringBuilder();
-                body.Append("收盘  ");
-                body.Append(review.Day.Close.ToYuanString());
-                body.Append("\n");
-                if (review.Outcomes.Count == 0)
-                    body.Append("今天没有成交。\n");
-                for (int i = 0; i < review.Outcomes.Count; i++)
+                if (_reviewDay != _sim.RunDay || _reviewCommands != _sim.CommandLog.Count || _reviewSummary == null)
                 {
-                    body.Append(review.Outcomes[i].Text);
-                    body.Append('\n');
+                    _reviewDay = _sim.RunDay;
+                    _reviewCommands = _sim.CommandLog.Count;
+                    _reviewSummary = DailyReport();
+                    AutoSave();
                 }
-                body.Append("合计 ");
-                body.Append(review.TotalHoldToClosePnl.ToSignedYuanString());
-                if (_sim.Chapter != null)
-                {
-                    Scenario ch = _sim.Chapter;
-                    body.Append("\n\n").Append(ch.Title).Append("    ").Append(_sim.RunDay).Append(" / ").Append(ch.Days).Append(" 天");
-                    body.Append("\n考核净值 ").Append(_sim.ChapterEquity.ToYuanString()).Append(" 元    目标 ").Append(ch.Target).Append("%");
-                    body.Append("\n累计成交 ").Append(_sim.Trades.Count).Append(" 笔    调查 ").Append(_sim.Verdict.HasValue ? "已提交" : "未提交");
-                    if (_sim.Finished)
-                        body.Append("\n\n").Append(_sim.ReachedTarget ? "达成目标    " + ch.Win : "未达目标    " + ch.Loss);
-                }
-                _ui.SetReview(true, body.ToString(), _sim.Finished);
+                _ui.SetReview(_hiddenReviewDay != _sim.RunDay || _sim.Finished, _reviewSummary, _sim.Finished);
             }
-            else
-            {
-                _ui.SetReview(false, "");
-            }
+            else _ui.SetReview(false, "");
+            if (!_intro && !_ui.DialogOpen && _ending == null && !pressing && string.IsNullOrEmpty(_sim.RegulationNotice)
+                && string.IsNullOrEmpty(_sim.CareerNotice) && ((_sim.PendingDecision && _shownTaskDay != _sim.RunDay)
+                || (_sim.CaseDue && !_shownDeadline))) OpenTasks();
 
             if (_shell != Shell.Stock)
                 return;

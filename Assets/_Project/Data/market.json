@@ -1,5 +1,6 @@
 {
   "seed": 20260105,
+  "marketModel": 2,
   "warmupDays": 90,
   "startYear": 2026,
   "startMonth": 1,

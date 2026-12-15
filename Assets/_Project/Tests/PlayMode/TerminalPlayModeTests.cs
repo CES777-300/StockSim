@@ -50,6 +50,104 @@ namespace StockSim.Tests
         }
 
         [UnityTest]
+        public IEnumerator Atm_AllThirtyBanksHaveTwoRowsOfFiveKeysAndIndependentServices()
+        {
+            var ui = new MarketView(_root);
+            ui.BindPrefs(new TerminalPrefs());
+            ui.ShowBank(_sim, (id, kind) => { }, (id, kind) => { }, () => { });
+            ui.Bank.Transact = cmd => cmd.Apply(_sim);
+            Assert.AreEqual(30, _sim.BankBook.Banks.Count);
+            var services = new System.Collections.Generic.HashSet<string>();
+            foreach (var bank in _sim.BankBook.Banks)
+            {
+                Activate(_root.Q<Button>("bank-open-" + bank.Id));
+                var atm = _root.Q("bank-atm-" + bank.Id);
+                Assert.IsNotNull(atm, bank.Id);
+                var logo = atm.Q<Image>("brand-" + bank.Id);
+                Assert.IsNotNull(logo.image);
+                Assert.AreEqual(5, atm.Q("bank-left").childCount);
+                Assert.AreEqual(5, atm.Q("bank-right").childCount);
+                Assert.IsTrue(services.Add(atm.Q<Button>("bank-tab-special").text));
+                Activate(atm.Q<Button>("bank-tab-special"));
+                Assert.IsNotNull(_root.Q("bank-content-special"));
+                Activate(_root.Q<Button>("bank-back"));
+                yield return null;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Atm_KeypadTransfersStatementsAndAccountReview()
+        {
+            var ui = new MarketView(_root);
+            ui.BindPrefs(new TerminalPrefs());
+            int operations = 0;
+            ui.Bank.Transact = cmd => { operations++; return cmd.Apply(_sim); };
+            ui.ShowBank(_sim, (id, kind) => { }, (id, kind) => { }, () => { });
+            void Key(string name) => Activate(_root.Q<Button>("bank-" + name));
+            Key("open-jiangzuo");
+            yield return null;
+            Key("tab-deposit");
+            foreach (char digit in "1000") Key("digit-" + digit);
+            Assert.AreEqual("1000", _root.Q<TextField>("bank-amount").value);
+            Key("submit");
+            var source = _sim.Vault("jiangzuo");
+            Assert.AreEqual(Money.FromYuan(1000), source.Balance);
+            Assert.IsNotNull(_root.Q("bank-receipt"));
+            Key("tab-withdraw");
+            _root.Q<TextField>("bank-amount").value = "120";
+            Key("submit");
+            Assert.AreEqual(Money.FromYuan(880), source.Balance);
+            Key("tab-transfer");
+            _root.Q<DropdownField>("bank-target").index = 0;
+            _root.Q<TextField>("bank-amount").value = "240";
+            Key("submit");
+            var target = _sim.Vault(_sim.BankBook.Banks.Find(b => b.Id != "jiangzuo").Id);
+            Assert.AreEqual(Money.FromYuan(640), source.Balance);
+            Assert.AreEqual(Money.FromYuan(240), target.Balance);
+            Key("tab-flow");
+            Assert.IsNotNull(_root.Q("bank-content-flow"));
+            Key("tab-withdraw");
+            for (int i = 0; i < 3; i++)
+            {
+                _root.Q<TextField>("bank-amount").value = "800";
+                Key("submit");
+            }
+            Assert.IsTrue(source.ReviewRequired);
+            Assert.IsFalse(target.Blocked);
+            Assert.IsNotNull(_root.Q("bank-content-security"));
+            Key("submit");
+            Assert.IsFalse(source.Blocked);
+            Assert.AreEqual(7, operations);
+            Assert.AreEqual(Money.FromYuan(640), source.Balance);
+        }
+
+        [UnityTest]
+        public IEnumerator Journal_CompareTagConfirmAndLockBeforePublication()
+        {
+            var ui = new MarketView(_root);
+            ui.BindPrefs(new TerminalPrefs());
+            for (int d = 0; d < 3; d++) _sim.AdvanceToNextOpen();
+            Assert.AreEqual(3, _sim.Clues.Count);
+            void Draw() => ui.ShowJournal(_sim, cmd => { cmd.Apply(_sim); Draw(); });
+            Draw();
+            yield return null;
+            void Click(string name) => Activate(_root.Q<Button>(name));
+            Click("evidence-1");
+            Click("evidence-mark-2");
+            Assert.AreEqual(EvidenceStance.Disputes, _sim.EvidenceAt(1));
+            Click("verdict-yes");
+            Assert.IsFalse(_sim.Verdict.HasValue);
+            Click("verdict-submit");
+            Assert.AreEqual(true, _sim.Verdict);
+            Assert.IsNull(_root.Q<Button>("evidence-mark-1"));
+            Assert.IsNull(_root.Q<Button>("verdict-no"));
+            Click("journal-tab-1");
+            Assert.IsNull(_root.Q("evidence-1"));
+            Click("journal-tab-0");
+            Assert.IsNotNull(_root.Q("evidence-1"));
+        }
+
+        [UnityTest]
         public IEnumerator QuotePalette_ChangesBothDirectionsAndKeepsFlatNeutral()
         {
             bool previous = QuoteColors.RedUp;
@@ -123,7 +221,7 @@ namespace StockSim.Tests
         }
 
         [UnityTest]
-        public IEnumerator Terminal_LeaveOrderIntactUnlessSwitchIsConfirmed()
+        public IEnumerator Terminal_LeaveOrderIntactAcrossStockSwitch()
         {
             var ui = new MarketView(_root);
             ui.BindPrefs(new TerminalPrefs());
@@ -133,23 +231,13 @@ namespace StockSim.Tests
             foreach (var b in _sim.Books)
                 if (b.Ticker != before && b.Rules.Id == _sim.Rules.Id) { next = b.Ticker; break; }
             Assert.IsNotNull(next);
-            Assert.IsTrue(_sim.PlaceOrder(Side.Buy, OrderType.Limit,1,_sim.Market.Prices.LimitDownPrice.Units).Ok);
+            Assert.IsTrue(_sim.PlaceOrder(Side.Buy, OrderType.Limit, 1, _sim.Market.Prices.LimitDownPrice.Units).Ok);
             void Switch(string ticker) => Assert.IsTrue(_sim.SwitchStock(ticker).Ok);
             ui.ConfirmSwitch(_sim, next, Switch);
             yield return null;
-            var modal = _root.Q("desk-modal");
-            Assert.IsNotNull(modal);
-            Activate(modal.Query<Button>().ToList().Find(b => b.text == "留在当前品种"));
-            yield return null;
-            Assert.AreEqual(before, _sim.ActiveTicker);
-            Assert.AreEqual(1, _sim.OpenOrders.Count);
-            Assert.IsNull(_root.Q("desk-modal"));
-            ui.ConfirmSwitch(_sim, next, Switch);
-            yield return null;
-            Activate(_root.Q("desk-modal").Q<Button>(className:"primary"));
-            yield return null;
             Assert.AreEqual(next, _sim.ActiveTicker);
-            Assert.IsEmpty(_sim.OpenOrders);
+            Assert.AreEqual(1, _sim.OpenOrders.Count);
+            Assert.AreEqual(before, _sim.OpenOrders[0].Ticker);
             Assert.IsNull(_root.Q("desk-modal"));
         }
 

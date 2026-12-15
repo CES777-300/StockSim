@@ -6,10 +6,12 @@ namespace StockSim.Unity
 {
     internal static class Desk
     {
-        public static readonly Color Ink = new Color32(253, 253, 253, 255);
-        public static readonly Color Muted = new Color32(200, 200, 200, 255);
-        public static readonly Color Accent = Color.white;
-        public static readonly Color Background = new Color32(12, 12, 12, 255);
+        public static readonly Color Ink = new Color32(241, 245, 249, 255);
+        public static readonly Color Muted = new Color32(148, 163, 184, 255);
+        public static readonly Color Accent = new Color32(56, 189, 248, 255);
+        public static readonly Color Amber = new Color32(251, 191, 36, 255);
+        public static readonly Color Violet = new Color32(167, 139, 250, 255);
+        public static readonly Color Background = new Color32(11, 15, 23, 255);
 
         public static VisualElement Box(string css)
         {
@@ -69,7 +71,7 @@ namespace StockSim.Unity
                 "上下细线标出最高价和最低价。成交量柱与对应的 K 线同色。在「设置」中可以互换红绿。",
                 "新闻会改变公司的经营预期。点开报道查看消息来源和当分钟反应，价格也会受其他因素影响。",
                 "点击分时或分钟 K 切换周期，滚轮缩放。MA 展示最近 5 个、20 个周期的平均收盘价。",
-                "盘口按游戏的滑点规则估算不同委托规模对应的成交价。点击其中一档只会填入限价。",
+                "盘口按委托数量显示成交价。新开局的深度随流通盘、成交量、波动和买卖压力变化。点击档位可填入限价。",
                 "委托是提交给市场的请求。市价单按当时可成交的价格撮合，限价单可能一直等不到成交。",
                 "持仓是已买入的数量，可卖是今天允许卖出的数量。东方市场默认要到下一交易日才能卖出。",
                 "现金、持仓市值和负债各有变化。收盘后可以在复盘里检查成交、费用和盈亏。",

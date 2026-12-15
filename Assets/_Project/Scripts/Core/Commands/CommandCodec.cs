@@ -53,6 +53,19 @@ namespace StockSim.Core
                 case "roll":
                     command = new RollContractCommand();
                     break;
+                case "leverage":
+                    command = new SetLeverageCommand(int.Parse(Arg(0), CultureInfo.InvariantCulture));
+                    break;
+                case "buy_asset":
+                    command = new BuyAssetCommand(Arg(0));
+                    break;
+                case "sell_asset":
+                    command = new SellAssetCommand(Arg(0));
+                    break;
+                case "vault":
+                    command = new VaultCommand(Arg(0), (VaultAction)int.Parse(Arg(1), CultureInfo.InvariantCulture),
+                        long.Parse(Arg(2), CultureInfo.InvariantCulture), Arg(3));
+                    break;
                 case "open_card":
                     command = new OpenBankCardCommand(Arg(0), Arg(1));
                     break;
@@ -62,11 +75,28 @@ namespace StockSim.Core
                 case "emigrate":
                     command = new EmigrateCommand();
                     break;
+                case "waive_case":
+                    command = new WaiveCaseCommand();
+                    break;
                 case "verdict":
                     command = new VerdictCommand(Arg(0) == "1");
                     break;
+                case "era_decision":
+                    command = new EraDecisionCommand(int.Parse(Arg(0), CultureInfo.InvariantCulture),
+                        int.Parse(Arg(1), CultureInfo.InvariantCulture));
+                    break;
+                case "finish_early":
+                    command = new FinishEarlyCommand();
+                    break;
                 case "shift":
-                    command = new ShiftCommand(Arg(0), int.Parse(Arg(1), CultureInfo.InvariantCulture));
+                    var proofs = new int[args.Count - 2];
+                    for (int i = 0; i < proofs.Length; i++)
+                        proofs[i] = int.Parse(Arg(i + 2), CultureInfo.InvariantCulture);
+                    command = new ShiftCommand(Arg(0), int.Parse(Arg(1), CultureInfo.InvariantCulture), proofs);
+                    break;
+                case "career":
+                    command = new CareerActionCommand((CareerAction)int.Parse(Arg(0), CultureInfo.InvariantCulture),
+                        int.Parse(Arg(1), CultureInfo.InvariantCulture), int.Parse(Arg(2), CultureInfo.InvariantCulture), Arg(3));
                     break;
                 case "take_job":
                     command = new TakeJobCommand(Arg(0));
@@ -112,11 +142,19 @@ namespace StockSim.Core
                 case CancelOrderCommand _: return "cancel";
                 case SwitchStockCommand _: return "switch";
                 case RollContractCommand _: return "roll";
+                case SetLeverageCommand _: return "leverage";
+                case BuyAssetCommand _: return "buy_asset";
+                case SellAssetCommand _: return "sell_asset";
+                case VaultCommand _: return "vault";
                 case OpenBankCardCommand _: return "open_card";
                 case UseBankCardCommand _: return "use_card";
                 case EmigrateCommand _: return "emigrate";
+                case WaiveCaseCommand _: return "waive_case";
                 case VerdictCommand _: return "verdict";
+                case EraDecisionCommand _: return "era_decision";
+                case FinishEarlyCommand _: return "finish_early";
                 case ShiftCommand _: return "shift";
+                case CareerActionCommand _: return "career";
                 case TakeJobCommand _: return "take_job";
                 case QuitJobCommand _: return "quit_job";
                 case StartChallengeCommand _: return "challenge";
@@ -140,12 +178,23 @@ namespace StockSim.Core
                     return new[] { Int(cancel.OrderId) };
                 case SwitchStockCommand sw:
                     return new[] { sw.Ticker };
+                case VaultCommand vault:
+                    return new[] { vault.BankId, Int((int)vault.Action), vault.AmountUnits.ToString(CultureInfo.InvariantCulture), vault.TargetId };
                 case OpenBankCardCommand open:
                     return new[] { open.BankId, open.Kind };
                 case UseBankCardCommand use:
                     return new[] { use.BankId, use.Kind };
                 case VerdictCommand vote: return new[] { vote.Confirmed ? "1" : "0" };
-                case ShiftCommand shift: return new[] { shift.JobId, Int(shift.Score) };
+                case EraDecisionCommand pick: return new[] { Int(pick.Stage), Int(pick.Option) };
+                case ShiftCommand shift:
+                    var proofArgs = new string[shift.Misprints.Count + 2];
+                    proofArgs[0] = shift.JobId;
+                    proofArgs[1] = Int(shift.Score);
+                    for (int i = 0; i < shift.Misprints.Count; i++)
+                        proofArgs[i + 2] = Int(shift.Misprints[i]);
+                    return proofArgs;
+                case CareerActionCommand career:
+                    return new[] { Int((int)career.Action), Int(career.Ticket), Int(career.Answer), career.Contact };
                 case TakeJobCommand job:
                     return new[] { job.JobId };
                 case StartChallengeCommand challenge:
@@ -154,6 +203,12 @@ namespace StockSim.Core
                     return new[] { research.Ticker };
                 case BorrowCommand borrow:
                     return new[] { borrow.AmountUnits.ToString(CultureInfo.InvariantCulture) };
+                case SetLeverageCommand lev:
+                    return new[] { Int(lev.Leverage) };
+                case BuyAssetCommand ba:
+                    return new[] { ba.ItemId };
+                case SellAssetCommand sa:
+                    return new[] { sa.ItemId };
                 default:
                     return new string[0];
             }

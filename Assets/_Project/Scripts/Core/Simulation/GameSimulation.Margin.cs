@@ -59,9 +59,12 @@ namespace StockSim.Core
             else
             {
                 Account.Cash -= notional + fee;
-                Account.ReservedCash -= Money.FromUnits(position.MarginUnits);
+                Account.ReservedCash -= Money.FromUnits(position.CostUnits + position.MarginUnits);
+                if (Account.ReservedCash.Units < 0)
+                    Account.ReservedCash = Money.Zero;
             }
             Money loss = Money.FromUnits(-position.UnrealizedPnl(last).Units);
+            RecordAutomaticClose(ticker, position, last, fee, "保证金强平");
             string side = position.Quantity > 0 ? "多头" : "空头";
             PosSnap.Clear(position);
             Liquidations++;

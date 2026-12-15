@@ -14,6 +14,10 @@ namespace StockSim.Core
         public Candle Day;
         public readonly List<FillOutcome> Outcomes = new List<FillOutcome>();
         public Money TotalHoldToClosePnl;
+        public Money OpeningEquity, ClosingEquity, CarryChange, FillFees, ExternalIncome, AutomaticComparison, OtherChange;
+        public Money NetChange => ClosingEquity - OpeningEquity;
+        public Money MarketChange => CarryChange + TotalHoldToClosePnl + AutomaticComparison;
+        public readonly List<string> Attribution = new List<string>();
 
         public static Money HoldToClose(Fill fill, Money close)
         {
@@ -40,7 +44,8 @@ namespace StockSim.Core
                     Fill = fill,
                     HoldToClosePnl = pnl,
                     Text = fill.Ticker + "  " + verb + " " + fill.Quantity + " 股 @ " + fill.Price.ToYuanString()
-                        + "  " + compare + "：" + pnl.ToSignedYuanString()
+                        + "  " + compare + "  " + pnl.ToSignedYuanString()
+                        + (fill.ClosedPnl.HasValue ? "    本笔平仓净利  " + fill.ClosedPnl.Value.ToSignedYuanString() : "")
                 });
             }
             review.TotalHoldToClosePnl = Money.FromUnits(total);

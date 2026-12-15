@@ -6,120 +6,222 @@ using StockSim.Core;
 
 namespace StockSim.Unity
 {
-    /// <summary>
-    /// 银行页：身份、各交易所能不能做、手里的卡、开新卡、移民。
-    /// 只在内容变了才重建，免得 16 倍速下按钮一直被换掉点不中。
-    /// </summary>
-    public sealed class BankPage
+    public sealed partial class BankPage
     {
         public readonly ScrollView Root = new ScrollView(ScrollViewMode.Vertical);
-        string _painted = "";
-        // 开新卡的筛选：卡种（空为全部）、国家（null 为全部）、只看现在能办的。
-        string _kind = "";
-        string _country;
+        public Func<ICommand, CommandResult> Transact;
+        string _painted = "", _kind = "", _country, _query = "", _lobby = "全部银行";
         bool _openableOnly;
+        float _lobbyOffset;
         GameSimulation _sim;
+        BankBrand _bank;
         Action<string, string> _onOpen;
         Action<string, string> _onUse;
         Action _onEmigrate;
 
         public BankPage()
         {
-            Desk.Center(Root, 1140);
+            Root.name = "bank-page";
+            Root.AddToClassList("bank-page");
+            Desk.Center(Root, 1580);
+            Root.contentViewport.RegisterCallback<GeometryChangedEvent>(e =>
+            {
+                if (_bank != null) SizeBody(Root.Q("bank-atm-body"), e.newRect.height);
+            });
         }
 
         public void Show(GameSimulation sim, Action<string, string> onOpen, Action<string, string> onUse, Action onEmigrate)
         {
+            if (_sim != sim)
+            {
+                _bank = null;
+                _lobbyOffset = 0;
+                _query = _kind = "";
+                _lobby = "全部银行";
+                _country = null;
+                _openableOnly = false;
+                Invalidate();
+            }
             _sim = sim;
             _onOpen = onOpen;
             _onUse = onUse;
             _onEmigrate = onEmigrate;
-            BankCatalog catalog = sim.BankBook;
-            PlayerBanking banking = sim.Banking;
-            Money equity = sim.Equity();
-            string key = Signature(catalog, banking, equity) + "|" + _kind + "|" + _country + "|" + _openableOnly;
-            if (key == _painted)
-                return;
+            string key = Signature(sim.BankBook, sim.Banking, sim.Equity()) + "|" + sim.RunDay + "|" +
+                sim.BankTotal.Units + "|" + sim.BankCashAvailable.Units + "|" + sim.ActiveTicker;
+            if (_bank != null) key += "|" + sim.Vault(_bank.Id).Revision;
+            if (_painted == key) return;
             _painted = key;
+            Draw(Root.scrollOffset.y);
+        }
 
-            float scroll = Root.scrollOffset.y;
+        public void Invalidate() => _painted = "";
+
+        void Draw(float scroll = 0)
+        {
             Root.Clear();
-            Root.Add(Desk.Text("银行服务", "headline"));
-            var top = Desk.Box("row");
-            var identity = Identity(sim, catalog, banking, equity);
-            var access = Access(sim, catalog, banking);
-            identity.style.flexGrow = access.style.flexGrow = 1;
-            identity.style.flexBasis = access.style.flexBasis = 0;
-            identity.style.marginRight = 12;
-            top.Add(identity);
-            top.Add(access);
-            Root.Add(top);
-            Root.Add(Access(sim, catalog, banking));
-            Root.Add(Held(catalog, banking, onUse));
-            Root.Add(Catalog(catalog, banking, equity, onOpen));
-            if (banking.Resident && !banking.Emigrated)
-                Root.Add(Emigration(catalog, onEmigrate));
+            Root.contentContainer.style.paddingTop = _bank == null ? 16 : 5;
+            Root.contentContainer.style.paddingBottom = _bank == null ? 30 : 4;
+            if (_bank == null) DrawLobby(); else DrawBranch();
             Root.schedule.Execute(() => Root.scrollOffset = new Vector2(0, scroll));
         }
 
-        void Refilter()
+        void Portal(BankBrand bank)
         {
-            if (_sim != null)
-                Show(_sim, _onOpen, _onUse, _onEmigrate);
+            if (_bank == null) _lobbyOffset = Root.scrollOffset.y;
+            _bank = bank;
+            SelectPage("home");
         }
 
-        VisualElement Filters(BankCatalog catalog)
+        void Back()
         {
-            var box = new VisualElement();
-            var kinds = new VisualElement();
-            kinds.AddToClassList("btn-row");
-            kinds.Add(Chip("全部卡种", _kind == "", () => { _kind = ""; Refilter(); }));
-            foreach (KeyValuePair<string, string> pair in catalog.KindNames)
-            {
-                string id = pair.Key;
-                kinds.Add(Chip(pair.Value, _kind == id, () => { _kind = id; Refilter(); }));
-            }
-            box.Add(kinds);
-
-            var countries = new VisualElement();
-            countries.AddToClassList("btn-row");
-            countries.Add(Chip("全部国家", _country == null, () => { _country = null; Refilter(); }));
-            var names = new List<string>();
-            for (int i = 0; i < catalog.Banks.Count; i++)
-            {
-                if (!names.Contains(catalog.Banks[i].CountryName))
-                    names.Add(catalog.Banks[i].CountryName);
-            }
-            for (int i = 0; i < names.Count; i++)
-            {
-                string name = names[i];
-                countries.Add(Chip(CountryLabel(name), _country == name, () => { _country = name; Refilter(); }));
-            }
-            countries.Add(Chip("只看能办的", _openableOnly, () => { _openableOnly = !_openableOnly; Refilter(); }));
-            box.Add(countries);
-            return box;
+            _bank = null;
+            Draw(_lobbyOffset);
         }
 
-        static string CountryLabel(string name)
+        static Label Text(string text, string css = "bn-text")
         {
-            return string.IsNullOrEmpty(name) ? "离岸" : name;
+            var label = Desk.Text(text, css);
+            label.pickingMode = PickingMode.Ignore;
+            return label;
         }
 
-        static Button Chip(string text, bool on, Action click)
+        static Button Action(string text, Action callback, string name = null, string css = "bn-button")
         {
-            Button button = Btn(text);
-            button.style.flexGrow = 0;
-            button.style.paddingLeft = 12;
-            button.style.paddingRight = 12;
-            if (on)
-                button.AddToClassList("is-on");
-            button.clicked += click;
+            var button = Desk.Action(text, callback, css);
+            if (name != null) button.name = name;
             return button;
         }
 
-        public void Invalidate()
+        static VisualElement Plate(BankBrand bank, float width)
         {
-            _painted = "";
+            var tile = Desk.Box("bn-wordmark");
+            tile.Add(BankIdentity.Wordmark(bank.Id, width));
+            return tile;
+        }
+
+        static VisualElement Metric(string label, string amount)
+        {
+            var col = Desk.Box("bn-col");
+            col.Add(Text(label, "bn-muted"));
+            col.Add(Text(amount, "bn-value"));
+            return col;
+        }
+
+        static string Cash(Money amount) => amount.ToYuanString() + " 元";
+        static string CountryLabel(string country) => string.IsNullOrEmpty(country) ? "离岸" : country;
+
+        void DrawLobby()
+        {
+            BankCatalog catalog = _sim.BankBook;
+            PlayerBanking banking = _sim.Banking;
+            var top = Desk.Box("bn-row");
+            var title = Text("银行大厅", "bn-title");
+            title.style.flexGrow = 1;
+            top.Add(title);
+            foreach (string mode in new[] { "全部银行", "有存款", "我的卡包", "身份与市场" })
+            {
+                var tab = Action(mode, () => { _lobby = mode; Draw(); });
+                tab.EnableInClassList("is-on", mode == _lobby);
+                top.Add(tab);
+            }
+            Root.Add(top);
+            var totals = Desk.Box("bn-totals");
+            totals.Add(Metric("可存交易现金", Cash(_sim.BankCashAvailable)));
+            totals.Add(Metric("全部银行存款", Cash(_sim.BankTotal)));
+            totals.Add(Metric("当前交易卡", banking.Cards.Count == 0 ? "未使用银行卡" : banking.Label(catalog)));
+            totals.Add(Metric("账户总资产", Cash(_sim.Equity())));
+            Root.Add(totals);
+            if (_lobby == "我的卡包")
+            {
+                Root.Add(Held(catalog, banking, _onUse));
+                Root.Add(Note("进入 ATM后打开「银行卡」，可申领新卡或升级。"));
+                Root.Add(Action("查看全部银行", () => { _lobby = "全部银行"; Draw(); }));
+                return;
+            }
+            if (_lobby == "身份与市场")
+            {
+                var info = Desk.Box("bn-row");
+                var who = Identity(_sim,catalog,banking,_sim.Equity());
+                var access = Access(_sim,catalog,banking);
+                who.style.flexGrow = access.style.flexGrow = 1;
+                who.style.flexBasis = access.style.flexBasis = 0;
+                who.style.marginRight = 16;
+                info.Add(who);
+                info.Add(access);
+                Root.Add(info);
+                if (banking.Resident && !banking.Emigrated) Root.Add(Emigration(catalog,_onEmigrate));
+                return;
+            }
+
+            var filters = Desk.Box("bn-row");
+            var grid = Desk.Box("bn-grid");
+            var search = new TextField { name = "bank-search" };
+            search.AddToClassList("bare-field");
+            search.AddToClassList("bn-search");
+            search.textEdition.placeholder = "搜索银行或特色服务";
+            search.SetValueWithoutNotify(_query);
+            search.RegisterValueChangedCallback(e => { _query = e.newValue.Trim(); FillGrid(grid); });
+            filters.Add(search);
+            var countries = new List<string>();
+            foreach (var bank in catalog.Banks)
+                if (!countries.Contains(bank.CountryName)) countries.Add(bank.CountryName);
+            void Filter(string label, bool active, Action on)
+            {
+                var tab = Action(label, () => { on(); Draw(); }, null,"bn-filter");
+                tab.EnableInClassList("is-on",active);
+                filters.Add(tab);
+            }
+            Filter("全部地区",_country == null, () => _country = null);
+            foreach (var country in countries)
+                Filter(CountryLabel(country),_country == country, () => _country = country);
+            Root.Add(filters);
+            filters = Desk.Box("bn-row");
+            Filter("全部卡种",_kind == "", () => _kind = "");
+            foreach (var pair in catalog.KindNames)
+                Filter(pair.Value, _kind == pair.Key, () => _kind = pair.Key);
+            Filter("可办新卡或升级",_openableOnly, () => _openableOnly = !_openableOnly);
+            filters.Add(Text("无需办卡即可存取款。各行独立记账，存款计入总资产。","bn-caption"));
+            Root.Add(filters);
+            FillGrid(grid);
+            Root.Add(grid);
+        }
+
+        void FillGrid(VisualElement grid)
+        {
+            grid.Clear();
+            var catalog = _sim.BankBook;
+            Money equity = _sim.Equity();
+            foreach (BankBrand bank in catalog.Banks)
+            {
+                var vault = _sim.Vault(bank.Id);
+                if (_lobby == "有存款" && vault.Balance.Units <= 0) continue;
+                if (_country != null && bank.CountryName != _country) continue;
+                if (_kind.Length > 0 && !bank.Issues(_kind)) continue;
+                if (_openableOnly && !CanOpenAny(catalog,bank,_sim.Banking,equity)) continue;
+                if ((bank.Name+bank.Id+vault.SpecialName+vault.Staff).IndexOf(_query,StringComparison.OrdinalIgnoreCase) < 0) continue;
+                var card = Action("", () => Portal(bank), "bank-open-" + bank.Id, "bn-branch");
+                var header = Desk.Box("bn-cardtop");
+                header.Add(Plate(bank, 188));
+                var badge = Text(CountryLabel(bank.CountryName) + "    /    " + vault.Status,"bn-stamp");
+                header.Add(badge);
+                card.Add(header);
+                var body = Desk.Box("bn-cardbody");
+                body.style.backgroundColor = BankIdentity.Accent(bank.Id);
+                var line = Desk.Box("bn-row");
+                var service = Text(vault.SpecialName, "bn-service");
+                service.style.flexGrow = 1;
+                line.Add(service);
+                line.Add(Text("进入 ATM  →","bn-white"));
+                body.Add(line);
+                body.Add(Text(vault.Balance.Units > 0 ? "本行余额    " + Cash(vault.Balance) : bank.Note +
+                    "    /    " + (bank.IssueFee.Units == 0 ? "免开卡费" : "开卡费 " + Cash(bank.IssueFee)), "bn-white"));
+                card.Add(body);
+                card.tooltip = bank.Name + "   ·   " + vault.SpecialDescription;
+                foreach (var item in card.Query<VisualElement>().ToList()) item.pickingMode = PickingMode.Ignore;
+                grid.Add(card);
+            }
+            if (grid.childCount == 0)
+                grid.Add(Text(_lobby == "有存款" ? "当前条件下暂无存款账户。" : "暂无符合条件的银行，请调整筛选条件。", "bn-text"));
         }
 
         static VisualElement Identity(GameSimulation sim, BankCatalog catalog, PlayerBanking banking, Money equity)
@@ -178,7 +280,7 @@ namespace StockSim.Unity
                 var row = new VisualElement();
                 row.AddToClassList("kv");
                 row.style.alignItems = Align.Center;
-                if (bank != null) row.Add(Mark(bank, catalog.Banks.IndexOf(bank)));
+                if (bank != null) row.Add(Plate(bank, 134));
                 var label = new Label(name);
                 label.AddToClassList("v");
                 row.Add(label);
@@ -204,118 +306,12 @@ namespace StockSim.Unity
             return card;
         }
 
-        VisualElement Catalog(BankCatalog catalog, PlayerBanking banking, Money equity, Action<string, string> onOpen)
-        {
-            var card = Card("银行大厅");
-            card.Add(Note("能办到哪一级看总资产。外国银行的卡能做那一国的市场；U 卡和托管卡能做所有外盘。"));
-            card.Add(Filters(catalog));
-            int shown = 0;
-            for (int b = 0; b < catalog.Banks.Count; b++)
-            {
-                BankBrand bank = catalog.Banks[b];
-                if (_country != null && bank.CountryName != _country)
-                    continue;
-                if (_kind.Length > 0 && !bank.Issues(_kind))
-                    continue;
-                if (_openableOnly && !CanOpenAny(catalog, bank, banking, equity))
-                    continue;
-                shown++;
-                var row = Desk.Box("setting-line");
-                row.Add(Mark(bank, b));
-                var info = Desk.Box("entry-info");
-                info.Add(Desk.Text(bank.Name + "   /   " + CountryLabel(bank.CountryName), "v"));
-                info.Add(Note(bank.Note + "   ·   " + (bank.IssueFee.Units == 0 ? "免开卡费" : "开卡费 " + EarningsCalendar.Big(bank.IssueFee))));
-                row.Add(info);
-                row.Add(Desk.Action("进入银行", () => Portal(bank)));
-                card.Add(row);
-            }
-            if (shown == 0)
-                card.Add(Note("没有符合条件的银行。"));
-            return card;
-        }
-
-        static Color Accent(int index) => Color.white * (0.68f + (index % 5) * 0.08f);
-
-        // Each house has its own colour, monogram and seal.
-        static VisualElement Mark(BankBrand bank, int index)
-        {
-            var icon = Desk.Box("seal");
-            icon.style.backgroundColor = Accent(index) * new Color(0.30f,0.30f,0.30f,1);
-            icon.generateVisualContent += ctx =>
-            {
-                var p = ctx.painter2D;
-                p.lineWidth = 2;
-                p.strokeColor = Accent(index);
-                int sides = 4 + index % 5;
-                p.BeginPath();
-                for (int i = 0; i < sides; i++)
-                {
-                    float a = i * Mathf.PI * 2 / sides - Mathf.PI / 2 + index / 5 * 0.10f;
-                    var point = icon.contentRect.center + new Vector2(Mathf.Cos(a), Mathf.Sin(a))*23;
-                    if (i == 0) p.MoveTo(point); else p.LineTo(point);
-                }
-                p.ClosePath();
-                p.Stroke();
-            };
-            icon.Add(Desk.Text(bank.Name.Substring(0,1), "seal-letter"));
-            return icon;
-        }
-
-        void Portal(BankBrand bank)
-        {
-            Desk.Modal(Root, close =>
-            {
-                var catalog = _sim.BankBook;
-                var banking = _sim.Banking;
-                int index = catalog.Banks.IndexOf(bank);
-                var panel = Desk.Box("dialog");
-                panel.style.width = 760;
-                var banner = Desk.Box("bank-banner");
-                banner.style.backgroundColor = Accent(index) * new Color(0.34f,0.34f,0.34f,1);
-                banner.Add(Mark(bank,index));
-                var name = Desk.Box("entry-info");
-                name.Add(Desk.Text(bank.Name, "headline"));
-                name.Add(Desk.Text(CountryLabel(bank.CountryName) + "    /    " + bank.Note));
-                banner.Add(name);
-                panel.Add(banner);
-                panel.Add(Kv("开卡费用", bank.IssueFee.ToYuanString() + " 元"));
-                panel.Add(Kv("外盘附加费率", Bps(bank.FxBps + bank.CommissionExtraBps)));
-                panel.Add(Desk.Text("我的银行卡与可选服务", "section"));
-                foreach (string kind in bank.KindList)
-                {
-                    var owned = banking.Find(bank.Id, kind);
-                    var equity = _sim.Equity();
-                    int best = catalog.BestRank(bank, kind, equity);
-                    string deny = catalog.Deny(bank, kind, equity, banking);
-                    var line = Desk.Box("setting-line");
-                    line.Add(Desk.Text(catalog.KindName(kind) + "    " + (owned == null ? "未开通" : catalog.RankLabel(owned.Rank))));
-                    if (owned != null)
-                    {
-                        bool active = banking.ActiveBankId == bank.Id && banking.ActiveKind == kind;
-                        var use = Desk.Action(active ? "当前用卡" : "使用此卡", () => { close(); _onUse(bank.Id,kind); });
-                        use.SetEnabled(!active);
-                        line.Add(use);
-                    }
-                    if (owned == null || best > owned.Rank)
-                    {
-                        var issue = Desk.Action((owned == null ? "开通" : "升级") + (best > 0 ? catalog.RankLabel(best) : ""),
-                            () => { close(); _onOpen(bank.Id, kind); });
-                        issue.SetEnabled(deny == null && best > 0);
-                        line.Add(issue);
-                    }
-                    panel.Add(line);
-                    if (deny != null) panel.Add(Note(deny));
-                }
-                panel.Add(Desk.Action("返回银行大厅", close));
-                return panel;
-            });
-        }
-
-        static bool CanOpenAny(BankCatalog catalog, BankBrand bank, PlayerBanking banking, Money equity)
+        bool CanOpenAny(BankCatalog catalog, BankBrand bank, PlayerBanking banking, Money equity)
         {
             for (int k = 0; k < bank.KindList.Count; k++)
             {
                 string kind = bank.KindList[k];
+                if (_kind.Length > 0 && _kind != kind) continue;
                 HeldCard owned = banking.Find(bank.Id, kind);
                 int best = catalog.BestRank(bank, kind, equity);
                 if (catalog.Deny(bank, kind, equity, banking) == null && (owned == null || owned.Rank < best))
@@ -381,7 +377,7 @@ namespace StockSim.Unity
         {
             var card = new VisualElement();
             card.AddToClassList("card");
-            card.style.maxWidth = 1140;
+            card.style.maxWidth = 1580;
             var head = new Label(title);
             head.AddToClassList("card-title");
             card.Add(head);

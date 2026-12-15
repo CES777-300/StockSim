@@ -14,16 +14,16 @@ namespace StockSim.Unity
     /// </summary>
     public sealed class DeliveryArcade
     {
-        // 与终端一致的配色（Market.uss / Desk.cs 同源）。
-        static readonly Color ToneInk = new Color32(253, 253, 253, 255);
-        static readonly Color ToneMuted = new Color32(200, 200, 200, 255);
-        static readonly Color ToneBlue = Color.white;
-        static readonly Color ToneAmber = Color.white;
-        static readonly Color ToneGreen = new Color32(198,198,198,255);
-        static readonly Color ToneRed = new Color32(111, 111, 111, 255);
-        static readonly Color ToneAsphalt = new Color32(19, 19, 19, 255);
-        static readonly Color ToneAsphaltEdge = new Color32(43, 43, 43, 255);
-        static readonly Color ToneLane = new Color32(52, 52, 52, 255);
+        // 鲜明夜城霓虹配色（告别黑白监控画风）
+        static readonly Color ToneInk = new Color32(241, 245, 249, 255);
+        static readonly Color ToneMuted = new Color32(148, 163, 184, 255);
+        static readonly Color ToneBlue = new Color32(56, 189, 248, 255);
+        static readonly Color ToneAmber = new Color32(251, 191, 36, 255);
+        static readonly Color ToneGreen = new Color32(34, 211, 133, 255);
+        static readonly Color ToneRed = new Color32(244, 63, 94, 255);
+        static readonly Color ToneAsphalt = new Color32(23, 31, 46, 255);
+        static readonly Color ToneAsphaltEdge = new Color32(51, 65, 85, 255);
+        static readonly Color ToneLane = new Color32(71, 85, 105, 255);
 
         const float DefaultWorldWidth = 1280f;
         const float DefaultWorldHeight = 720f;
@@ -223,15 +223,21 @@ namespace StockSim.Unity
             _game.Step(deltaTime, input);
             if (_cleanAt != _game.Collisions || _game.FailedCount != _previousFailed)
             {
+                if (_game.Collisions > _cleanAt) SoundDesk.PlayAlert();
                 _cleanStreak = 0;
                 _cleanAt = _game.Collisions;
                 _previousFailed = _game.FailedCount;
             }
             if (_game.Delivered > beforeDelivered)
             {
+                SoundDesk.PlayDelivery();
                 _cleanStreak++;
                 _bestClean = Math.Max(_bestClean, _cleanStreak);
-                if (_bestClean == 3 && _cleanStreak == 3) ShowToast("达成挑战    连续三单无碰撞");
+                if (_bestClean == 3 && _cleanStreak == 3)
+                {
+                    SoundDesk.PlayFanfare();
+                    ShowToast("达成挑战    连续三单无碰撞");
+                }
             }
 
             _pulse += deltaTime;

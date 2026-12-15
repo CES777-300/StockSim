@@ -5,6 +5,7 @@ namespace StockSim.Core
 {
     public sealed class PriceModel
     {
+        internal MarketDynamics Drivers;
         public Money Fair;
         public Money Last;
         public Money PreviousClose;
@@ -64,6 +65,9 @@ namespace StockSim.Core
 
         public Candle Step(ref PcgRandom rng, int tradingDay, int minute, int impulseTicks, bool elevatedVolume)
         {
+            if (Drivers != null)
+                return Drivers.Step(ref rng, tradingDay, minute);
+            // Original sequence for command-log playback of saves made before market model 2.
             int noise = rng.Range(-NoiseTicks, NoiseTicks + 1);
             int wickUp = rng.Range(0, WickTicks + 1);
             int wickDown = rng.Range(0, WickTicks + 1);

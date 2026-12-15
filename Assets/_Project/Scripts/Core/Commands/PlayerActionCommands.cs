@@ -23,6 +23,35 @@ namespace StockSim.Core
         }
     }
 
+    public sealed class SetLeverageCommand : ICommand
+    {
+        public readonly int Leverage;
+
+        public SetLeverageCommand(int leverage)
+        {
+            Leverage = leverage;
+        }
+
+        public CommandResult Apply(GameSimulation simulation)
+        {
+            return simulation.SetLeverage(Leverage);
+        }
+    }
+
+    public sealed class BuyAssetCommand : ICommand
+    {
+        public readonly string ItemId;
+        public BuyAssetCommand(string itemId) { ItemId = itemId; }
+        public CommandResult Apply(GameSimulation simulation) => simulation.BuyAsset(ItemId);
+    }
+
+    public sealed class SellAssetCommand : ICommand
+    {
+        public readonly string ItemId;
+        public SellAssetCommand(string itemId) { ItemId = itemId; }
+        public CommandResult Apply(GameSimulation simulation) => simulation.SellAsset(ItemId);
+    }
+
     public sealed class RecordedCommand
     {
         public int Day;

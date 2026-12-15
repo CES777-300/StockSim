@@ -1,0 +1,93 @@
+.career-page .career-head, .career-page .career-tabs, .career-page .career-rail {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+    margin-bottom: 10px;
+}
+.career-page .career-head > .headline {
+    margin: 0 20px 0 0;
+}
+.career-page .career-summary {
+    flex-grow: 1;
+    white-space: normal;
+    color: #e0e0e0;
+    font-size: 15px;
+    -unity-text-align: middle-center;
+}
+.career-page .career-tabs > Button {
+    flex-grow: 1;
+    min-width: 94px;
+    margin: 3px;
+}
+.career-page .card {
+    background-color: #151515;
+    border-color: #373737;
+    border-radius: 4px;
+    padding: 16px;
+    margin: 8px 0;
+}
+.career-page .card-title {
+    color: #f3f3f3;
+    font-size: 18px;
+}
+.career-page .hint {
+    color: #c8c8c8;
+}
+.career-page .career-stop {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-width: 165px;
+    margin: 8px 5px 0 0;
+    padding: 8px 4px 4px 0;
+    border-top-width: 3px;
+    border-top-color: #454545;
+    font-size: 15px;
+    color: #b6b6b6;
+}
+.career-page .career-stop.achieved {
+    color: #e6e6e6;
+    border-top-color: #929292;
+}
+.career-page .career-stop.now {
+    color: #ffffff;
+    border-top-color: #ffffff;
+}
+.career-page .career-callout {
+    font-size: 17px;
+    white-space: normal;
+    color: #ffffff;
+    background-color: #202020;
+    border-left-width: 3px;
+    border-left-color: #eeeeee;
+    padding: 10px 14px;
+    margin: 8px 0;
+}
+.career-page .career-offer, .career-page .career-log {
+    padding: 9px 0;
+    border-bottom-width: 1px;
+    border-bottom-color: #373737;
+    white-space: normal;
+    font-size: 15px;
+    color: #ececec;
+}
+.career-page .career-rail > .btn {
+    margin-top: 8px;
+}
+.career-page Button.chip, .career-page Button.btn, .career-page Button.primary {
+    background-color: #202020;
+    border-color: #454545;
+    color: #eeeeee;
+    border-radius: 4px;
+    min-height: 36px;
+}
+.career-page Button.chip.is-on, .career-page Button.primary {
+    background-color: #f4f4f4;
+    border-color: #f4f4f4;
+    color: #151515;
+}
+.career-page Button.chip:hover, .career-page Button.btn:hover, .career-page Button.primary:hover {
+    background-color: #353535;
+    border-color: #d8d8d8;
+    color: #ffffff;
+}

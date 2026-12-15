@@ -1,0 +1,77 @@
+/* Shared shift header and handover. */
+.duty-station .duty-row { flex-direction: row; align-items: center; flex-shrink: 0; }
+.duty-station .duty-fill { flex-basis: 0; flex-grow: 1; min-width: 0; }
+.duty-station .duty-kicker { font-size: 16px; color: #c2c2c2; margin: 2px 0 5px; }
+.duty-station .headline { font-size: 29px; color: white; margin: 0 0 10px; }
+.duty-clock-panel { align-items: flex-end; }
+.duty-clock { font-size: 19px; color: #fefefe; }
+.duty-station .duty-counter { color: #c6c6c6; font-size: 16px; margin: 7px 0 0; }
+.duty-station .shift-stop { font-size: 16px; }
+.duty-station .duty-objective { font-size: 21px; color: #f8f8f8; margin: 6px 0 15px; -unity-font-definition: resource("NotoSansSC-Medium"); }
+.duty-station .duty-rule { flex-grow: 1; margin: 6px 2px 15px 12px; font-size: 17px; color: #d5d5d5; -unity-text-align: middle-right; }
+.duty-note { color: #eeeeee; font-size: 18px; white-space: normal; margin: 12px 0; }
+.duty-station Button.primary { font-size: 18px; height: 47px; margin: 12px 0 8px; }
+.duty-station #leave-shift { font-size: 17px; margin: 0; height: 41px; }
+.duty-review { background-color: #1c1c1c; padding: 29px; min-height: 235px; justify-content: center; }
+.duty-review .duty-note { font-size: 21px; }
+.duty-log { flex-direction: row; padding: 15px 12px; background-color: #1c1c1c; border-bottom-width: 1px; border-bottom-color: #343434; }
+.duty-log-id { width: 195px; font-size: 17px; color: #d0d0d0; }
+.duty-log-detail { white-space: normal; flex-grow: 1; flex-basis: 0; font-size: 18px; color: #fafafa; }
+
+/* Night monitoring. */
+.duty-station Button.night-target { flex-grow: 1; flex-basis: 0; font-size: 18px; height: 45px; }
+.night-frame { height: 338px; margin-top: 7px; background-color: #0b0f17; border-width: 1px; border-color: #1e293b; border-radius: 5px; }
+.night-plot { position: absolute; top: 30px; bottom: 0; left: 0; right: 0; }
+.night-columns { position: absolute; top: 0; bottom: 31px; left: 8px; right: 92px; flex-direction: row; }
+.duty-station Button.night-bar {
+    background-color: rgba(255,255,255,0); color: white; border-radius: 0;
+    border-width: 0; border-top-width: 2px; border-top-color: #333333;
+    flex-grow: 1; flex-basis: 0; padding: 2px 4px; margin: 0;
+    -unity-text-align: upper-left; font-size: 16px;
+}
+.duty-station Button.night-bar:focus, .duty-station Button.night-bar:hover { border-top-color: #38bdf8; background-color: rgba(56,189,248,0.10); }
+.duty-station Button.night-bar.marked { border-top-color: #fbbf24; background-color: rgba(251,191,36,0.18); }
+.night-number { position: absolute; top: 2px; right: 5px; color: #cbd5e1; font-size: 15px; }
+.night-facts { font-size: 17px; color: #f1f5f9; padding: 10px; background-color: #121826; border-left-width: 3px; border-left-color: #38bdf8; margin: 0 0 10px; }
+
+/* Settlement register. */
+.duty-station .audit-grid { margin: 0 16px 0 0; }
+.duty-station .audit-line { height: 57px; border-left-width: 4px; border-left-color: #1b1b1b; }
+.duty-station .audit-figure { font-size: 19px; }
+.duty-station .audit-head .audit-figure { font-size: 16px; color: #c7c7c7; }
+.duty-station .audit-line.audited { border-left-color: #e0e0e0; color: #9e9e9e; }
+.duty-station .audit-line.selected { color: #101010; border-left-color: #999999; }
+.duty-station .audit-line:focus { border-left-color: #ffffff; }
+.audit-summary { flex-direction: row; padding: 0 18px; justify-content: space-between; background-color: #222222; margin-top: 10px; }
+.audit-machine { width: 368px; padding: 12px 12px 10px 15px; background-color: #1b1b1b; }
+.audit-machine .bare-field { height: 42px; margin: 4px 4px 7px 0; }
+.audit-machine .unity-text-field__input { -unity-text-align: middle-right; }
+.audit-expression { color: #dedede; font-size: 16px; -unity-text-align: middle-right; margin: 0 6px 0 0; }
+.duty-station Button.audit-key { flex-basis: 0; flex-grow: 1; font-size: 17px; padding: 0; height: 38px; margin: 2px 4px 2px 0; }
+
+/* The editor's clipping table and print proof. */
+.duty-station Button.proof-wire { white-space: normal; -unity-text-align: middle-left; font-size: 18px; padding: 8px 16px; margin: 0 0 6px; height: 87px; }
+.duty-station Button.proof-wire.used { border-left-width: 4px; border-left-color: #ffffff; background-color: #303030; }
+.duty-proof { width: 49%; margin: 0 0 6px 18px; background-color: #eeeeec; padding: 18px 24px; }
+.proof-masthead { color: #111; font-size: 32px; -unity-font-definition: resource("NotoSansSC-Bold"); letter-spacing: 4px; }
+.proof-caption { color: #484848; padding-bottom: 10px; font-size: 15px; border-bottom-width: 2px; border-bottom-color: #111111; }
+.proof-label { color: #303030; font-size: 17px; margin: 14px 0 6px; }
+.duty-station Button.proof-slot { background-color: #dfdfde; color: #585858; border-color: #c0c0bd; font-size: 19px; margin: 0; height: 72px; white-space: normal; }
+.duty-station Button.proof-slot.filled { color: #0c0c0c; background-color: #eeeeec; border-color: #a0a0a0; font-size: 20px; }
+.duty-station Button.proof-slot.drop, .duty-station Button.proof-slot:hover { border-color: #111; background-color: #ccccca; color: #0c0c0c; }
+.proof-ghost { position: absolute; color: #101010; background-color: #ffffff; font-size: 18px; padding: 8px 12px; }
+
+/* Appointment timeline. */
+.service-plan { flex-direction: row; height: 55px; background-color: #121826; border-width: 1px; border-color: #233047; border-radius: 5px; margin: 0 0 14px; }
+.service-empty { -unity-text-align: middle-left; padding: 0 15px; color: #94a3b8; font-size: 17px; }
+.service-block { margin: 0; padding: 0; flex-shrink: 0; -unity-text-align: middle-center; font-size: 17px; color: #0b0f17; }
+.service-block.idle { color: #94a3b8; background-color: #0e1420; }
+.service-block.segment-one { background-color: #38bdf8; }
+.service-block.segment-two { background-color: #22d385; }
+.service-block.segment-late { color: #ffffff; background-color: #dc2626; border-width: 2px; border-color: #fca5a5; }
+.service-header { color: #bdbdbd; font-size: 16px; padding: 7px 16px; }
+.service-col { width: 162px; -unity-text-align: middle-right; }
+.duty-station Button.service-ticket { flex-direction: row; align-items: center; -unity-text-align: middle-left; height: 54px; margin: 0 0 4px; padding: 0 16px 0 12px; border-width: 0; border-left-width: 4px; font-size: 18px; }
+.duty-station Button.service-ticket.queued { border-left-color: #eeeeee; background-color: #303030; }
+.duty-station Button.service-ticket.queued:hover { background-color: #404040; }
+.duty-station Button.service-ticket.late { color: #fefefe; border-left-color: #505050; background-color: #171717; }

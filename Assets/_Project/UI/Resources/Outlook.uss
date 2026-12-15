@@ -1,0 +1,29 @@
+.outlook-page { flex-grow: 1; min-height: 0; width: 96%; max-width: 1720px; align-self: center; padding: 8px 0 14px; }
+.outlook-row { flex-direction: row; align-items: center; flex-shrink: 0; margin: 4px 0; }
+.outlook-heading { font-size: 31px; -unity-font-definition: resource("NotoSansSC-Bold"); margin-right: 24px; }
+.outlook-date { color: #c3c3c3; font-size: 16px; flex-grow: 1; }
+.outlook-search { width: 310px; }
+.outlook-body { flex-grow: 1; flex-direction: row; min-height: 0; margin-top: 12px; }
+.outlook-index { width: 62%; flex-shrink: 0; min-height: 0; padding-right: 16px; }
+.outlook-list { flex-grow: 1; min-height: 0; margin: 10px 0 8px; }
+.outlook-grid { flex-direction: row; flex-wrap: wrap; justify-content: space-between; padding-right: 6px; }
+.screen Button.outlook-tab { padding: 6px 14px; min-height: 36px; margin-right: 6px; }
+.screen Button.outlook-card { width: 49.3%; min-height: 185px; align-items: stretch; justify-content: flex-start; border-width: 1px; border-color: #233047; background-color: #121826; border-radius: 6px; margin: 0 0 13px; padding: 12px 20px 16px; }
+.screen Button.outlook-card:hover { border-color: #38bdf8; background-color: #162033; }
+.screen Button.outlook-card.outlook-chosen { border-color: #38bdf8; background-color: #162a42; }
+.outlook-page Label { margin: 0; padding: 0; -unity-text-align: middle-left; }
+.outlook-page .outlook-small, .outlook-page .outlook-status { font-size: 15px; color: #c7c7c7; }
+.outlook-page .outlook-status { flex-grow: 1; -unity-text-align: middle-right; }
+.outlook-symbol { width: 24px; height: 24px; margin-right: 12px; }
+.outlook-page .outlook-question { white-space: normal; font-size: 20px; color: #fcfcfc; flex-grow: 1; margin: 9px 0; }
+.outlook-page .outlook-data { font-size: 17px; color: #e1e1e1; margin-bottom: 7px; white-space: normal; }
+.outlook-reading { flex-grow: 1; flex-basis: 0; min-width: 0; padding: 18px 26px; background-color: #121826; border-color: #233047; border-width: 1px; border-radius: 6px; }
+.outlook-page .outlook-title { white-space: normal; font-size: 25px; -unity-font-definition: resource("NotoSansSC-Bold"); margin: 10px 0 15px; }
+.outlook-page .outlook-description { font-size: 17px; color: #94a3b8; margin: 8px 0 0; white-space: normal; }
+.outlook-page .outlook-section { margin: 24px 0 10px; border-top-width: 1px; border-top-color: #233047; padding: 16px 0 0; font-size: 19px; color: #38bdf8; }
+.outlook-page .outlook-clip, .outlook-page .outlook-result { font-size: 17px; color: #f1f5f9; white-space: normal; padding: 10px 14px; margin-bottom: 8px; background-color: #162033; border-left-width: 3px; border-left-color: #38bdf8; border-radius: 4px; }
+.outlook-page .outlook-result { border-left-color: #fbbf24; }
+.outlook-page .outlook-empty { margin: 30px 0; white-space: normal; font-size: 18px; color: #d1d1d1; }
+.outlook-page .outlook-note { height: 118px; }
+.outlook-note .unity-text-field__input, .outlook-note TextElement { white-space: normal; -unity-text-align: upper-left; }
+.outlook-reading .primary { height: 39px; margin: 5px 0; }

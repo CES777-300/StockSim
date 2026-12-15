@@ -203,11 +203,21 @@ namespace StockSim.Unity
             {
                 var panel = Desk.Box("dialog");
                 panel.style.width = 1150;
-                panel.Add(Desk.Text(themes ? "题材专题   /   六日观察" : "剧情模式   /   十二日旅程", "headline"));
-                panel.Add(Desk.Text("难度    " + DifficultyPreset.Label(_difficulty) +
-                    "      每局 10 万模拟资金，至少完成一笔成交。历史背景经过改编，行情与公司均为虚构。", "hint"));
+                panel.style.maxHeight = 860;
+                panel.style.flexDirection = FlexDirection.Column;
+                var head = Desk.Text(themes ? "题材专题   /   六日观察" : "剧情模式   /   十二日旅程", "headline");
+                head.style.flexShrink = 0;
+                panel.Add(head);
+                var sub = Desk.Text("难度    " + DifficultyPreset.Label(_difficulty) +
+                    "      每局 10 万模拟资金，须达到最低成交参与度。危机章节自带初始持仓，历史背景经过改编。", "hint");
+                sub.style.flexShrink = 0;
+                panel.Add(sub);
                 var scroll = new ScrollView();
-                scroll.style.maxHeight = 620;
+                scroll.style.flexGrow = 1;
+                scroll.style.flexShrink = 1;
+                scroll.style.minHeight = 0;
+                scroll.style.maxHeight = 600;
+                scroll.style.marginBottom = 12;
                 foreach (Scenario chapter in Scenario.Load(dir))
                 {
                     if (chapter.Theme != themes) continue;
@@ -215,12 +225,15 @@ namespace StockSim.Unity
                     var info = Desk.Box("entry-info");
                     info.Add(Desk.Text((themes ? "" : chapter.Start.Year + "     ") + chapter.Title, "section"));
                     info.Add(Desk.Text(themes ? string.Join("    /    ", chapter.Names) : chapter.Intro, "copy"));
+                    info.Add(Desk.Text(chapter.Requirements(true), "copy"));
                     row.Add(info);
-                    row.Add(Desk.Action("开始", () => { close(); _resident = false; Begin(chapter.Id); }, "primary"));
+                    row.Add(Desk.Action("开始", () => { SoundDesk.PlayClick(); close(); _resident = false; Begin(chapter.Id); }, "primary"));
                     scroll.Add(row);
                 }
                 panel.Add(scroll);
-                panel.Add(Desk.Action("返回新游戏", close));
+                var back = Desk.Action("返回新游戏", () => { SoundDesk.PlayClick(); close(); });
+                back.style.flexShrink = 0;
+                panel.Add(back);
                 return panel;
             });
         }
@@ -229,7 +242,12 @@ namespace StockSim.Unity
         {
             var page = Desk.Box("home-page");
             page.Add(Desk.Text("STOCK  SIM     /     市场与生涯", "eyebrow"));
-            page.Add(Title("炒股模拟器"));
+            var mark = Desk.Box("title-line");
+            mark.style.flexDirection = FlexDirection.Row;
+            mark.style.alignItems = Align.Center;
+            mark.Add(BankIdentity.Emblem(64));
+            mark.Add(Title("炒股模拟器"));
+            page.Add(mark);
             page.Add(Sub("五个交易所，数百家虚构企业。读一份早报，跟踪一家公司，看看它和你的故事会走向哪里。"));
             string latest = SaveGame.Latest();
             SaveData recent = latest == null ? null : SaveGame.Read(latest);
@@ -416,7 +434,7 @@ namespace StockSim.Unity
                 float w = graph.contentRect.width, h = graph.contentRect.height;
                 int[] bars = { 18, 24, 22, 34, 28, 40, 36, 48, 44, 38, 52, 46, 60, 55, 42, 58, 64, 50, 70, 62, 48, 66, 74, 68, 80, 72, 60, 78, 88, 76 };
                 Vector2 Point(int i) => new Vector2(i * w / (bars.Length - 1), h * (1f - bars[i]/105f));
-                p.strokeColor = new Color(0.569f, 0.569f, 0.569f,0.12f);
+                p.strokeColor = new Color(0.22f, 0.74f, 0.97f, 0.10f);
                 p.lineWidth = 1;
                 for (int i = 1; i < 10; i++)
                 {
@@ -426,7 +444,7 @@ namespace StockSim.Unity
                 for (int i = 1; i < bars.Length; i++)
                 {
                     Vector2 a = Point(i-1), b = Point(i);
-                    p.strokeColor = b.y < a.y ? new Color(0.565f, 0.565f, 0.565f,0.64f) : new Color(0.396f, 0.396f, 0.396f,0.55f);
+                    p.strokeColor = b.y < a.y ? new Color(0.95f, 0.34f, 0.39f, 0.52f) : new Color(0.13f, 0.83f, 0.52f, 0.48f);
                     p.lineWidth = 2;
                     p.BeginPath(); p.MoveTo(new Vector2(b.x,Mathf.Min(a.y,b.y)-14)); p.LineTo(new Vector2(b.x,Mathf.Max(a.y,b.y)+18)); p.Stroke();
                     p.lineWidth = Mathf.Max(3,w/56);

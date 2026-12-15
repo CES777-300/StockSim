@@ -9,37 +9,181 @@ namespace StockSim.Unity
     {
         public readonly ScrollView Root = new ScrollView();
 
-        public JournalPage() { Desk.Center(Root); }
+        int _tab, _selected = -1, _priorClues;
+        GameSimulation _session;
+        readonly string[] _tabs = { "调查档案", "成交日记", "净值轨迹", "前瞻回看", "人物与委托" };
+
+        public JournalPage()
+        {
+            Root.name = "journal";
+            Desk.Center(Root, 1300);
+        }
 
         public void Show(GameSimulation sim, Action<ICommand> run)
         {
-            Root.Clear();
-            Root.Add(Desk.Text("调查与交易手记", "headline"));
-            if (sim.Chapter != null)
-                Root.Add(Desk.Text(sim.Chapter.Title + "    /    第 " + sim.RunDay + " 天    " + sim.Chapter.Intro, "hint"));
-            if (sim.Investigation)
+            if (sim != _session)
             {
+                _session = sim;
+                _priorClues = 0;
+                _tab = sim.Investigation ? 0 : 1;
+                _selected = -1;
+            }
+            if (sim.Clues.Count > _priorClues)
+            {
+                _priorClues = sim.Clues.Count;
+                _selected = Math.Min(2, _priorClues - 1);
+                if (sim.CaseDue) _tab = 0;
+            }
+            Root.Clear();
+            var tabs = Desk.Box("journal-tabs");
+            tabs.Add(Desk.Text("手记", "mission-section"));
+            for (int i = 0; i < _tabs.Length; i++)
+            {
+                if (i == 0 && !sim.Investigation) continue;
+                int index = i;
+                var key = Desk.Action(_tabs[i], () =>
+                {
+                    _tab = index;
+                    Show(sim, run);
+                    Root.scrollOffset = Vector2.zero;
+                }, "btn");
+                key.name = "journal-tab-" + i;
+                key.EnableInClassList("is-on", i == _tab);
+                tabs.Add(key);
+            }
+            Root.Add(tabs);
+            switch (_tab)
+            {
+                case 0: Investigation(sim, run); return;
+                case 1: Trades(sim); return;
+                case 2: Equity(sim); return;
+                case 3: Notes(sim); return;
+                case 4:
+                    if (sim.Chapter != null) Root.Add(Desk.Text(sim.StorySummary, "mission-copy"));
+                    else Root.Add(Desk.Text(sim.MentorNext, "mission-copy"));
+                    if (sim.CareerLog.Count == 0) Root.Add(Desk.Text("完成委托、复核回单或更正稿件后，相关人物的回复会留在这里。", "hint"));
+                    for (int i = sim.CareerLog.Count - 1; i >= 0; i--) Root.Add(Desk.Text(sim.CareerLog[i], "mission-goal"));
+                    return;
+            }
+        }
+
+        void Investigation(GameSimulation sim, Action<ICommand> run)
+        {
+            Root.Add(Desk.Text(sim.CaseTitle + "    /    " + sim.CaseCompany, "mission-section"));
+            Root.Add(Desk.Text(sim.CaseQuestion, "mission-question"));
+            var board = Desk.Box("case-board");
+            var rail = Desk.Box("case-rail");
+            board.Add(rail);
+            var detail = Desk.Box("case-document");
+            board.Add(detail);
+            Root.Add(board);
+            string[] types = { "首份线索", "核验规则", "独立材料" };
+            string[] release = { "第 1 日   10:05", "第 2 日   10:35", "第 3 日   13:15" };
+            string[] tags = { "未标记", "支持", "存疑" };
+            int count = Math.Min(3, sim.Clues.Count);
+            for (int i = 0; i < types.Length; i++)
+            {
+                int index = i;
+                string state = i < count ? tags[(int)sim.EvidenceAt(i)] : "待公开";
+                var file = Desk.Action("0" + (i + 1) + "    " + types[i] + "     " + state + "\n" + release[i],
+                    () => { _selected = index; Show(sim, run); }, "case-folder");
+                file.name = "evidence-" + i;
+                file.SetEnabled(i < count);
+                file.EnableInClassList("is-on", _selected == i);
+                rail.Add(file);
+            }
+            if (count == 0)
+            {
+                detail.Add(Desk.Text("等待首份材料", "case-head"));
+                detail.Add(Desk.Text("第 1 日 10:05 收到线索。后续可以把不同来源标为「支持」或「存疑」，标记不影响正式结论。", "case-body"));
+            }
+            else
+            {
+                _selected = Mathf.Clamp(_selected, 0, count-1);
+                var item = sim.Clues[_selected];
+                detail.Add(Desk.Text(types[_selected] + "    /    " + NewsPage.Stamp(item), "case-head"));
+                detail.Add(Desk.Text(item.Headline, "case-body"));
+                if (count >= 2 && _selected != 1)
+                    detail.Add(Desk.Text("核对依据    " + sim.Clues[1].Headline, "case-compare"));
+                if (count >= 2) detail.Add(Desk.Text(sim.CaseGuide, "case-compare"));
+                if (sim.CaseOpen)
+                {
+                    var tools = Desk.Box("journal-tabs");
+                    for (int i = 0; i < tags.Length; i++)
+                    {
+                        var stance = (EvidenceStance)i;
+                        var mark = Desk.Action(i == 0 ? "清除标记" : tags[i], () =>
+                        {
+                            sim.MarkEvidence(_selected, stance);
+                            Show(sim, run);
+                        }, "case-mark");
+                        mark.name = "evidence-mark-" + i;
+                        mark.EnableInClassList("is-on", sim.EvidenceAt(_selected) == stance);
+                        tools.Add(mark);
+                    }
+                    detail.Add(tools);
+                }
+            }
+            string verdict = sim.CaseWaived ? "已放弃本期调查" : sim.Verdict.HasValue
+                ? sim.VerdictAt + (sim.Verdict.Value ? "    你判断为真" : "    你判断为假")
+                : sim.Clues.Count >= 4 ? "未提交" : "第 5 日 10:30 截稿    /    结论只能提交一次";
+            Root.Add(Desk.Text(verdict, "mission-section"));
+            if (sim.Clues.Count >= 4)
+            {
+                Root.Add(Desk.Text(sim.Clues[3].Headline, "mission-copy"));
+                Root.Add(Desk.Text(sim.CaseReview, "mission-goal"));
+            }
+            else if (sim.CaseOpen)
+            {
+                var choices = Desk.Box("mission-actions");
+                foreach (bool yes in new[] { true, false })
+                {
+                    var button = Desk.Action(yes ? "判断为真" : "判断为假", () =>
+                    {
+                        Desk.Modal(Root, close =>
+                        {
+                            var pane = Desk.Box("dialog");
+                            pane.Add(Desk.Text(sim.CaseQuestion, "mission-section"));
+                            pane.Add(Desk.Text("你选择了「" + (yes ? "真" : "假") + "」。提交后将锁定所有材料和判断。", "mission-copy"));
+                            var send = Desk.Action("确认提交", () => { close(); run(new VerdictCommand(yes)); }, "primary");
+                            send.name = "verdict-submit";
+                            pane.Add(send);
+                            pane.Add(Desk.Action("继续核对", close, "more-link"));
+                            return pane;
+                        });
+                    }, "btn");
+                    button.name = yes ? "verdict-yes" : "verdict-no";
+                    choices.Add(button);
+                }
+                Root.Add(choices);
+            }
+        }
+
+        void Notes(GameSimulation sim)
+        {
+            int count = 0;
+            foreach (var issue in sim.ReadOutlook())
+            {
+                var note = sim.OutlookMark(issue.Key);
+                if (!note.Follow && note.Text.Length == 0) continue;
+                count++;
                 var card = Desk.Box("card");
-                card.Add(Desk.Text("收购疑云    /    " + sim.CaseCompany, "section"));
-                card.Add(Desk.Text("远帆集团会签署收购协议吗？第一天 10:05 出现传闻，第三天有独立核验。第五天 10:30 揭晓，之前可提交一次判断。", "hint"));
-                foreach (NewsEvent item in sim.Clues)
+                card.Add(Desk.Text(issue.Title + "    /    " + issue.Due, "mission-section"));
+                if (note.Text.Length > 0)
                 {
-                    card.Add(Desk.Text(NewsPage.Stamp(item), "eyebrow"));
-                    card.Add(Desk.Text(item.Headline));
+                    var userText = Desk.Text(note.WrittenAt + "    " + note.Text, "mission-copy");
+                    userText.enableRichText = false;
+                    card.Add(userText);
                 }
-                if (sim.Clues.Count > 0 && sim.Clues.Count < 4 && !sim.Verdict.HasValue)
-                {
-                    var choices = Desk.Box("row");
-                    choices.Add(Desk.Action("判断为真", () => run(new VerdictCommand(true))));
-                    choices.Add(Desk.Action("判断为假", () => run(new VerdictCommand(false))));
-                    card.Add(choices);
-                }
-                string verdict = sim.Verdict.HasValue ? sim.VerdictAt + (sim.Verdict.Value ? "    你认为会签约" : "    你认为不会签约") : "尚未提交";
-                if (sim.Clues.Count >= 4)
-                    verdict += !sim.Verdict.HasValue ? "    已结案" : sim.Solved ? "    核验正确" : "    与最终公告不符";
-                card.Add(Desk.Text(verdict, "section"));
+                foreach (var clip in issue.Clippings) card.Add(Desk.Text(clip, "mission-copy"));
+                card.Add(Desk.Text(issue.Published ? issue.Result : "等待披露", "mission-goal"));
                 Root.Add(card);
             }
+            if (count == 0) Root.Add(Desk.Text("在「前瞻」关注事件或写下判断，公开材料和结果会在这里汇总。", "mission-copy"));
+        }
+
+        void Equity(GameSimulation sim)
+        {
             Root.Add(Desk.Text("每日收盘    /    账户净值", "section"));
             if (sim.ClosingEquity.Count == 0) Root.Add(Desk.Text("首次收盘后生成记录。", "hint"));
             else Root.Add(EquityHistory(sim));
@@ -49,6 +193,10 @@ namespace StockSim.Unity
                 Root.Add(Desk.Text("第 " + (i+1) + " 日     " + sim.ClosingEquity[i].ToYuanString()
                     + " 元      资产变化  " + (sim.ClosingEquity[i] - previous).ToSignedYuanString()));
             }
+        }
+
+        void Trades(GameSimulation sim)
+        {
             Root.Add(Desk.Text("成交记录    /    " + sim.Trades.Count + " 笔", "section"));
             if (sim.Trades.Count == 0) Root.Add(Desk.Text("成交后将记录当时的价格、费用和此前最近一条相关消息。", "hint"));
             int next = sim.Trades.Count - 1;
@@ -73,6 +221,14 @@ namespace StockSim.Unity
                             ? "    持有到收盘的价差扣费后 " : "    相对持有到收盘的差额扣费后 ") + delta.ToSignedYuanString() + " 元"));
                     }
                     entry.Add(Desk.Text(fill.Context ?? "成交前当日暂无相关消息。", "hint"));
+                    if (fill.ClosedPnl.HasValue) entry.Add(Desk.Text("已实现损益    " + fill.ClosedPnl.Value.ToSignedYuanString() +
+                        " 元    已扣开仓分摊费用 " + fill.OpeningFee.ToYuanString() + " 元和本次平仓费用。", "mission-copy"));
+                    var memo = new TextField { name = "trade-note-" + fill.Id, maxLength = OutlookNote.MaxLength };
+                    memo.AddToClassList("bare-field");
+                    memo.textEdition.placeholder = "当时为什么下单？写下理由，下次读档时回看。";
+                    memo.SetValueWithoutNotify(sim.TradeNote(fill.Id));
+                    memo.RegisterValueChangedCallback(e => sim.WriteTradeNote(fill.Id, e.newValue));
+                    entry.Add(memo);
                     Root.Add(entry);
                 }
                 more.RemoveFromHierarchy();

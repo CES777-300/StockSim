@@ -23,11 +23,15 @@ namespace StockSim.Unity
         readonly Button _navWatch = Btn("自选");
         readonly Button _navCareer = Btn("生涯");
         readonly Button _navBank = Btn("银行");
-        readonly Button _navSave = Btn("存档");
-        readonly Button _navSettings = Btn("设置");
-        readonly Button _navHelp = Btn("帮助");
+        readonly Button _navMore = Btn("更多");
+        readonly Button _navOutlook = Btn("前瞻");
+        public readonly OutlookPage Outlook = new OutlookPage();
+        public event Action OutlookClicked;
+        readonly Button _scanner = Btn("", "scanner-pill");
+        readonly Label _juiceToast = new Label();
+        IVisualElementScheduledItem _juiceHide;
+        string _scannerTicker;
         readonly Button _navNews = Btn("新闻");
-        readonly Button _navGrowth = Btn("成长");
         readonly TextField _search = new TextField();
         readonly VisualElement _searchResults = new VisualElement();
         IReadOnlyList<Book> _searchBooks;
@@ -47,6 +51,7 @@ namespace StockSim.Unity
 
         readonly Label _name = new Label();
         readonly Label _meta = new Label();
+        readonly Label _regimeBadge = new Label();
         readonly Label _last = new Label();
         readonly Label _change = new Label();
         readonly Label _prev = new Label();
@@ -75,6 +80,7 @@ namespace StockSim.Unity
         readonly Button _x1 = Btn("1x");
         readonly Button _x4 = Btn("4x");
         readonly Button _x16 = Btn("16x");
+        readonly Button _x32 = Btn("32x");
         readonly Button _nextEvent = Btn("下一事件");
         readonly Button _nextOpen = Btn("下一开盘");
         readonly Button _toClose = Btn("到收盘");
@@ -83,6 +89,12 @@ namespace StockSim.Unity
         readonly Button _daily = Btn("日K");
         readonly Button _market = Btn("市价");
         readonly Button _limitMode = Btn("限价");
+        readonly Button _stopLossMode = Btn("止损");
+        readonly Button _takeProfitMode = Btn("止盈");
+        readonly Label _limitCaption = new Label("限价（元）");
+        readonly Button[] _levButtons = { Btn("1x"), Btn("2x"), Btn("5x"), Btn("10x") };
+        static readonly int[] LevValues = { 1, 2, 5, 10 };
+        readonly VisualElement _levRow = Row("btn-row");
         readonly Button _minus = Btn("-100");
         readonly Button _plus = Btn("+100");
         readonly Button _all = Btn("全仓");
@@ -90,7 +102,8 @@ namespace StockSim.Unity
         readonly Button _third = Btn("1/3");
         readonly Button _buy = Btn("买入", "buy");
         readonly Button _sell = Btn("卖出", "sell");
-        readonly Button _short = Btn("做空");
+        readonly Button _short = Btn("做空", "short-btn");
+        readonly Button _flatten = Btn("一键清仓", "flatten-btn");
         readonly Button _roll = Btn("换月");
         readonly Button _cancel = Btn("撤销最新委托");
         readonly Button _dismiss = Btn("知道了");
@@ -116,7 +129,8 @@ namespace StockSim.Unity
         readonly Label _company = new Label();
         readonly Button _research = Btn("调研");
 
-        public bool IsMarket { get; private set; } = true;
+        public OrderType OrderMode { get; private set; } = OrderType.Market;
+        public bool IsMarket => OrderMode == OrderType.Market;
         /// <summary>面板根节点；小游戏等整屏叠层挂在这里，保证浮在所有页面之上。</summary>
         public VisualElement Root => _root;
         public string QuantityText { get => _quantity.value; set => _quantity.value = value; }
@@ -128,6 +142,7 @@ namespace StockSim.Unity
         public event Action Speed1Clicked;
         public event Action Speed4Clicked;
         public event Action Speed16Clicked;
+        public event Action Speed32Clicked;
         public event Action NextEventClicked;
         public event Action NextOpenClicked;
         public event Action ToCloseClicked;
@@ -138,6 +153,10 @@ namespace StockSim.Unity
         public event Action DailyClicked;
         public event Action MarketClicked;
         public event Action LimitClicked;
+        public event Action StopLossClicked;
+        public event Action TakeProfitClicked;
+        public event Action<int> LeverageSelected;
+        public event Action FlattenClicked;
         public event Action MinusClicked;
         public event Action PlusClicked;
         public event Action AllClicked;
@@ -215,9 +234,12 @@ namespace StockSim.Unity
             if (sheet != null)
                 root.styleSheets.Add(sheet);
 
+            foreach (var name in new[] { "Bank", "Outlook", "Campaign" })
+                root.styleSheets.Add(Resources.Load<StyleSheet>(name));
             root.AddToClassList("screen");
             _root = root;
             root.Add(BuildNav());
+            root.Add(BuildObjectives());
             root.Add(BuildTipBar());
             _top = BuildTop();
             root.Add(_top);
@@ -236,6 +258,8 @@ namespace StockSim.Unity
             _journal.Root.style.display = DisplayStyle.None;
             Bank.Root.style.display = DisplayStyle.None;
             root.Add(Bank.Root);
+            Outlook.Root.style.display = DisplayStyle.None;
+            root.Add(Outlook.Root);
             Career.Root.style.display = DisplayStyle.None;
             root.Add(Career.Root);
             Saves.Root.style.display = DisplayStyle.None;
@@ -253,6 +277,7 @@ namespace StockSim.Unity
             _searchResults.style.display = DisplayStyle.None;
             root.Add(_searchResults);
             root.Add(BuildOverlay(_review, "日终复盘", _reviewBody, _nextDay));
+            BuildReviewButtons();
             root.Add(_press);
             Show(_press, false);
             root.Add(BuildOverlay(_alert, "消息", _alertBody, _dismiss));
@@ -261,6 +286,10 @@ namespace StockSim.Unity
             _debug.AddToClassList("dialog-body");
             _debugBox.Add(_debug);
             root.Add(_debugBox);
+            _juiceToast.AddToClassList("juice-toast");
+            _juiceToast.pickingMode = PickingMode.Ignore;
+            _juiceToast.style.display = DisplayStyle.None;
+            root.Insert(root.IndexOf(_review), _juiceToast);
 
             Chart.HoverChanged += text => _hover.text = text;
             _hover.text = "分时价格    /    空心圆标记相关新闻，悬停查看详情";
@@ -269,20 +298,28 @@ namespace StockSim.Unity
             Hide(_alert);
             Hide(_review);
 
-            _pause.clicked += () => PauseClicked?.Invoke();
-            _x1.clicked += () => Speed1Clicked?.Invoke();
-            _x4.clicked += () => Speed4Clicked?.Invoke();
-            _x16.clicked += () => Speed16Clicked?.Invoke();
-            _nextEvent.clicked += () => NextEventClicked?.Invoke();
-            _nextOpen.clicked += () => NextOpenClicked?.Invoke();
-            _toClose.clicked += () => ToCloseClicked?.Invoke();
-            _skipWeek.clicked += () => SkipWeekClicked?.Invoke();
-            _navNews.clicked += () => NavNewsClicked?.Invoke();
-            _navGrowth.clicked += () => NavGrowthClicked?.Invoke();
-            _minute.clicked += () => SelectInterval(0);
-            _daily.clicked += () => SelectInterval(-1);
-            _market.clicked += () => MarketClicked?.Invoke();
-            _limitMode.clicked += () => LimitClicked?.Invoke();
+            _pause.clicked += () => { SoundDesk.PlayClick(); PauseClicked?.Invoke(); };
+            _x1.clicked += () => { SoundDesk.PlayClick(); Speed1Clicked?.Invoke(); };
+            _x4.clicked += () => { SoundDesk.PlayClick(); Speed4Clicked?.Invoke(); };
+            _x16.clicked += () => { SoundDesk.PlayClick(); Speed16Clicked?.Invoke(); };
+            _x32.clicked += () => { SoundDesk.PlayClick(); Speed32Clicked?.Invoke(); };
+            _nextEvent.clicked += () => { SoundDesk.PlayClick(); NextEventClicked?.Invoke(); };
+            _nextOpen.clicked += () => { SoundDesk.PlayClick(); NextOpenClicked?.Invoke(); };
+            _toClose.clicked += () => { SoundDesk.PlayClick(); ToCloseClicked?.Invoke(); };
+            _skipWeek.clicked += () => { SoundDesk.PlayClick(); SkipWeekClicked?.Invoke(); };
+            _navNews.clicked += () => { SoundDesk.PlayClick(); NavNewsClicked?.Invoke(); };
+            _minute.clicked += () => { SoundDesk.PlayClick(); SelectInterval(0); };
+            _daily.clicked += () => { SoundDesk.PlayClick(); SelectInterval(-1); };
+            _market.clicked += () => { SoundDesk.PlayClick(); MarketClicked?.Invoke(); };
+            _limitMode.clicked += () => { SoundDesk.PlayClick(); LimitClicked?.Invoke(); };
+            _stopLossMode.clicked += () => { SoundDesk.PlayClick(); StopLossClicked?.Invoke(); };
+            _takeProfitMode.clicked += () => { SoundDesk.PlayClick(); TakeProfitClicked?.Invoke(); };
+            for (int i = 0; i < _levButtons.Length; i++)
+            {
+                int lev = LevValues[i];
+                _levButtons[i].clicked += () => { SoundDesk.PlayClick(); LeverageSelected?.Invoke(lev); };
+            }
+            _flatten.clicked += () => { SoundDesk.PlayClick(); FlattenClicked?.Invoke(); };
             _minus.clicked += () => MinusClicked?.Invoke();
             _plus.clicked += () => PlusClicked?.Invoke();
             _all.clicked += () => AllClicked?.Invoke();
@@ -298,11 +335,8 @@ namespace StockSim.Unity
             _nextDay.clicked += () => ReviewNextClicked?.Invoke();
             _navMarket.clicked += () => NavMarketClicked?.Invoke();
             _navWatch.clicked += () => NavWatchClicked?.Invoke();
-            _navSettings.clicked += () => NavSettingsClicked?.Invoke();
             _navBank.clicked += () => NavBankClicked?.Invoke();
             _navCareer.clicked += () => NavCareerClicked?.Invoke();
-            _navSave.clicked += () => NavSaveClicked?.Invoke();
-            _navHelp.clicked += () => NavHelpClicked?.Invoke();
             _back.clicked += () => BackClicked?.Invoke();
             _star.clicked += () => StarClicked?.Invoke();
             _browse.SortChanged += () => PrefsChanged?.Invoke();
@@ -363,14 +397,56 @@ namespace StockSim.Unity
             _status.tooltip = text;
         }
 
+        public void ShowJuice(string text, bool positive, bool urgent = false)
+        {
+            if (string.IsNullOrEmpty(text))
+                return;
+            _juiceToast.text = text;
+            Color bg = urgent ? new Color32(185, 28, 28, 240)
+                : positive ? new Color32(5, 150, 105, 240)
+                : new Color32(2, 132, 199, 240);
+            _juiceToast.style.backgroundColor = bg;
+            _juiceToast.style.display = DisplayStyle.Flex;
+            _juiceHide?.Pause();
+            _juiceHide = _juiceToast.schedule.Execute(() => _juiceToast.style.display = DisplayStyle.None).StartingIn(2400);
+        }
+
+        public void SetScanner(string ticker, string label)
+        {
+            _scannerTicker = ticker;
+            if (string.IsNullOrEmpty(ticker) || string.IsNullOrEmpty(label))
+            {
+                _scanner.style.display = DisplayStyle.None;
+                return;
+            }
+            _scanner.text = "异动  " + label;
+            _scanner.tooltip = "点击立刻跳转到异动标的 " + ticker;
+            _scanner.style.display = DisplayStyle.Flex;
+        }
+
+        public void SetRegime(string badge, bool urgent)
+        {
+            if (string.IsNullOrEmpty(badge))
+            {
+                _regimeBadge.style.display = DisplayStyle.None;
+                return;
+            }
+            _regimeBadge.text = badge;
+            _regimeBadge.style.display = DisplayStyle.Flex;
+            _regimeBadge.style.color = urgent ? Color.white : Desk.Background;
+            _regimeBadge.style.backgroundColor = urgent ? QuoteColors.Up : Desk.Amber;
+        }
+
         public void SetSpeed(int speed, bool forceOne)
         {
             On(_pause, speed == 0);
             On(_x1, speed == 1);
             On(_x4, speed == 4 && !forceOne);
             On(_x16, speed == 16 && !forceOne);
+            On(_x32, speed == 32 && !forceOne);
             _x4.SetEnabled(!forceOne);
             _x16.SetEnabled(!forceOne);
+            _x32.SetEnabled(!forceOne);
         }
 
         public void SetChartMode(bool minute)
@@ -385,12 +461,35 @@ namespace StockSim.Unity
 
         public void SetMarketMode(bool market)
         {
-            IsMarket = market;
-            On(_market, market);
-            On(_limitMode, !market);
+            SetOrderMode(market ? OrderType.Market : OrderType.Limit);
+        }
+
+        public void SetOrderMode(OrderType mode)
+        {
+            OrderMode = mode;
+            bool market = mode == OrderType.Market;
+            On(_market, mode == OrderType.Market);
+            On(_limitMode, mode == OrderType.Limit);
+            On(_stopLossMode, mode == OrderType.StopLoss);
+            On(_takeProfitMode, mode == OrderType.TakeProfit);
+            _limitCaption.text = mode == OrderType.StopLoss ? "止损触发价（元）"
+                : mode == OrderType.TakeProfit ? "止盈触发价（元）"
+                : "限价（元）";
             _limit.SetEnabled(!market);
             if (_limit.parent != null)
                 _limit.parent.style.display = market ? DisplayStyle.None : DisplayStyle.Flex;
+        }
+
+        public void SetLeverageState(int active, int max)
+        {
+            Show(_levRow, max > 1);
+            for (int i = 0; i < _levButtons.Length; i++)
+            {
+                int lev = LevValues[i];
+                bool allowed = lev <= max;
+                _levButtons[i].style.display = allowed ? DisplayStyle.Flex : DisplayStyle.None;
+                On(_levButtons[i], lev == active);
+            }
         }
 
         public void SetAlert(bool visible, string text)
@@ -439,7 +538,9 @@ namespace StockSim.Unity
                 if (_page > 0) actions.Add(Desk.Action("上一条", () => Turn(-1)));
                 if (_page + 1 < total) actions.Add(Desk.Action("下一条   " + (_page + 1) + " / " + total, () => Turn(1)));
             }
-            actions.Add(Desk.Action(opening ? "进入市场" : "收起并标记已读", () => DismissClicked?.Invoke(), "primary"));
+            var proceed = Desk.Action(opening ? "进入市场" : "收起并标记已读", () => DismissClicked?.Invoke(), "primary");
+            proceed.name = "news-proceed";
+            actions.Add(proceed);
             _press.Add(actions);
         }
 
@@ -469,16 +570,18 @@ namespace StockSim.Unity
                 attention = 100;
             _attentionFill.style.width = Length.Percent(attention);
             _attentionLabel.text = "监管 " + attention + "  " + label;
-            _attentionFill.style.backgroundColor = attention >= 85
-                ? new Color(0.216f, 0.216f, 0.216f)
-                : attention >= 50
-                    ? new Color(0.529f, 0.529f, 0.529f)
-                    : new Color(0.475f, 0.475f, 0.475f);
+            _attentionFill.style.backgroundColor = (Color)(attention >= 70
+                ? new Color32(239, 68, 68, 255)
+                : attention >= 30
+                    ? new Color32(245, 158, 11, 255)
+                    : new Color32(34, 211, 133, 255));
         }
 
         public void SetReview(bool visible, string text, bool finished = false)
         {
             _nextDay.text = finished ? "完成章节并返回主菜单" : "下一交易日";
+            if (visible && _reviewBody.text != text) _review.Q<ScrollView>().scrollOffset = Vector2.zero;
+            if (visible) _juiceToast.style.display = DisplayStyle.None;
             _reviewBody.text = text;
             Show(_review, visible);
         }
@@ -496,7 +599,16 @@ namespace StockSim.Unity
             _buy.text = covering ? "买入平仓" : "买入";
             _sell.SetEnabled(canSell);
             _short.SetEnabled(canShort);
+            _flatten.SetEnabled(canSell || covering);
             _power.text = preview;
+            Color buyTone = QuoteColors.Up;
+            Color sellTone = QuoteColors.Down;
+            _buy.style.backgroundColor = new Color(buyTone.r * 0.85f, buyTone.g * 0.85f, buyTone.b * 0.85f, 1f);
+            _buy.style.borderTopColor = _buy.style.borderBottomColor = _buy.style.borderLeftColor = _buy.style.borderRightColor = buyTone;
+            _buy.style.color = Color.white;
+            _sell.style.backgroundColor = new Color(sellTone.r * 0.72f, sellTone.g * 0.72f, sellTone.b * 0.72f, 1f);
+            _sell.style.borderTopColor = _sell.style.borderBottomColor = _sell.style.borderLeftColor = _sell.style.borderRightColor = sellTone;
+            _sell.style.color = Color.white;
         }
 
         public void SetShortEnabled(bool allowed, bool canRoll)
@@ -549,13 +661,13 @@ namespace StockSim.Unity
         public void ShowSettings()
         {
             ShowShell(false, true, false);
-            MarkNav(_navSettings);
+            MarkNav(_navMore);
         }
 
         public void ShowSaves(Action<string> onSave, Action<string> onLoad, Action onReturn)
         {
             ShowOnly(Saves.Root);
-            MarkNav(_navSave);
+            MarkNav(_navMore);
             Saves.Show(onSave, onLoad, onReturn);
         }
 
@@ -564,6 +676,13 @@ namespace StockSim.Unity
             ShowOnly(Career.Root);
             MarkNav(_navCareer);
             Career.Show(sim, run);
+        }
+
+        public void ShowOutlook(GameSimulation sim)
+        {
+            ShowOnly(Outlook.Root);
+            MarkNav(_navOutlook);
+            Outlook.Show(sim);
         }
 
         public void ShowBank(GameSimulation sim, Action<string, string> onOpen, Action<string, string> onUse, Action onEmigrate)
@@ -576,7 +695,7 @@ namespace StockSim.Unity
         public void ShowHelp(HelpBook book, Action onResetTips)
         {
             ShowOnly(Help.Root);
-            MarkNav(_navHelp);
+            MarkNav(_navMore);
             Help.Show(book, onResetTips);
         }
 
@@ -597,7 +716,7 @@ namespace StockSim.Unity
         public void ShowGrowth(Profile profile, IReadOnlyDictionary<string, int> active, List<MilestoneText> achievements, List<MilestoneText> endings, int newsKinds, int sectors, Action<string> raise)
         {
             ShowOnly(Growth.Root);
-            MarkNav(_navGrowth);
+            MarkNav(_navMore);
             Growth.Show(profile, active, achievements, endings, newsKinds, sectors, raise);
         }
 
@@ -607,11 +726,10 @@ namespace StockSim.Unity
             _navNews.text = count > 0 ? "新闻 · " + count : "新闻";
         }
 
-        /// <summary>效率技能：1 级给「到收盘」，2 级再给「跳一周」。</summary>
         public void SetEfficiency(int level)
         {
-            _toClose.style.display = level >= 1 ? DisplayStyle.Flex : DisplayStyle.None;
-            _skipWeek.style.display = level >= 2 ? DisplayStyle.Flex : DisplayStyle.None;
+            _toClose.style.display = _skipWeek.style.display = _x32.style.display = DisplayStyle.Flex;
+            _flatten.style.display = level >= 3 ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         public void ShowTip(string title, string text)
@@ -641,6 +759,7 @@ namespace StockSim.Unity
             _root.style.fontSize = prefs.FontSize;
             _root.EnableInClassList("large-print", prefs.FontSize >= 17);
             QuoteColors.RedUp = prefs.RedUp;
+            SoundDesk.Apply(prefs);
             SetCustomLabel(prefs.CustomFractionBps / 100);
             Chart.SetWindow(prefs.DailyWindow, prefs.ShowPrevClose);
         }
@@ -668,7 +787,7 @@ namespace StockSim.Unity
         {
             if (page != _workspace) RestoreChart();
             _root.EnableInClassList("terminal", page == _workspace);
-            VisualElement[] pages = { _journal.Root, _browse.Root, _settings, _workspace, Bank.Root, Career.Root, Saves.Root, Help.Root, News.Root, Growth.Root };
+            VisualElement[] pages = { _journal.Root, _browse.Root, _settings, _workspace, Bank.Root, Outlook.Root, Career.Root, Saves.Root, Help.Root, News.Root, Growth.Root };
             for (int i = 0; i < pages.Length; i++)
                 pages[i].style.display = pages[i] == page ? DisplayStyle.Flex : DisplayStyle.None;
             if (page != _workspace)
@@ -677,7 +796,7 @@ namespace StockSim.Unity
 
         void MarkNav(Button active)
         {
-            Button[] nav = { _navTrade, _navJournal, _navMarket, _navWatch, _navNews, _navCareer, _navBank, _navGrowth, _navSave, _navSettings, _navHelp };
+            Button[] nav = { _navTrade, _navJournal, _navMarket, _navWatch, _navNews, _navCareer, _navBank, _navMore, _navOutlook };
             for (int i = 0; i < nav.Length; i++)
                 On(nav[i], nav[i] == active);
         }
@@ -688,21 +807,26 @@ namespace StockSim.Unity
             var brand = Desk.Text("STOCK / SIM", "wordmark");
             brand.style.marginRight = 24;
 
+            row.Add(BankIdentity.Emblem(36));
             row.Add(brand);
             row.Add(_navMarket);
             _navTrade.name = "trade-tab";
-            _navTrade.clicked += () => TradeClicked?.Invoke();
+            _navTrade.clicked += () => { SoundDesk.PlayClick(); TradeClicked?.Invoke(); };
             row.Add(_navTrade);
             row.Add(_navWatch);
             row.Add(_navNews);
+            _navOutlook.name = "outlook-nav";
+            _navOutlook.clicked += () => OutlookClicked?.Invoke();
+            row.Add(_navOutlook);
+            row.Add(Desk.Box("nav-sep"));
             row.Add(_navJournal);
-            _navJournal.clicked += () => JournalClicked?.Invoke();
+            _navJournal.clicked += () => { SoundDesk.PlayClick(); JournalClicked?.Invoke(); };
             row.Add(_navCareer);
             row.Add(_navBank);
-            row.Add(_navGrowth);
-            row.Add(_navSave);
-            row.Add(_navSettings);
-            row.Add(_navHelp);
+            _navBank.name = "bank-nav";
+            _scanner.style.display = DisplayStyle.None;
+            _scanner.clicked += () => { SoundDesk.PlayClick(); if (!string.IsNullOrEmpty(_scannerTicker)) StockClicked?.Invoke(_scannerTicker); };
+            row.Add(_scanner);
             var spacer = new VisualElement();
             spacer.style.flexGrow = 1;
             row.Add(spacer);
@@ -724,6 +848,27 @@ namespace StockSim.Unity
                 }
             }, TrickleDown.TrickleDown);
             row.Add(_search);
+            row.Add(Desk.Box("nav-sep"));
+            _navMore.name = "nav-more";
+            _navMore.clicked += () => Desk.Modal(row, close =>
+            {
+                var panel = Desk.Box("dialog");
+                panel.style.width = 500;
+                panel.Add(Desk.Text("更多功能", "section"));
+                void Link(string id, string title, Action open)
+                {
+                    var item = Desk.Action(title, () => { close(); open(); }, "more-link");
+                    item.name = "nav-" + id;
+                    panel.Add(item);
+                }
+                Link("save", "存档与读档", () => NavSaveClicked?.Invoke());
+                Link("growth", "成长、技能与成就", () => NavGrowthClicked?.Invoke());
+                Link("settings", "终端设置与快捷键", () => NavSettingsClicked?.Invoke());
+                Link("help", "新手帮助与词典", () => NavHelpClicked?.Invoke());
+                panel.Add(Desk.Action("返回", close, "primary"));
+                return panel;
+            });
+            row.Add(_navMore);
             return row;
         }
 
@@ -821,8 +966,12 @@ namespace StockSim.Unity
             group.Add(ToggleRow("默认市价单", _prefs.DefaultMarket, value => { _prefs.DefaultMarket = value; PrefsChanged?.Invoke(); }));
             group.Add(StepRow("默认手数", _prefs.DefaultLots, 1, 20, value => { _prefs.DefaultLots = value; PrefsChanged?.Invoke(); }, 1));
             group.Add(StepRow("快捷仓位（%）", _prefs.CustomFractionBps / 100, 1, 100, value => { _prefs.CustomFractionBps = value * 100; PrefsChanged?.Invoke(); }, 1));
-            group = Group("时间与提醒");
+            group = Group("视听与提醒");
+            group.Add(ToggleRow("终端音效（成交 / 新闻 / 警报）", _prefs.SoundEnabled, value => { _prefs.SoundEnabled = value; SoundDesk.Apply(_prefs); if (value) SoundDesk.PlayClick(); PrefsChanged?.Invoke(); }));
+            group.Add(StepRow("音效音量（%）", _prefs.SoundVolume, 0, 100, value => { _prefs.SoundVolume = value; SoundDesk.Apply(_prefs); SoundDesk.PlayClick(); PrefsChanged?.Invoke(); }, 10));
             group.Add(ToggleRow("大事件强制 1 倍速", _prefs.ForceEventSpeed, value => { _prefs.ForceEventSpeed = value; PrefsChanged?.Invoke(); }));
+            group.Add(ToggleRow("挂单成交时暂停（效率 1 级）", _prefs.PauseOnFill, value => { _prefs.PauseOnFill = value; PrefsChanged?.Invoke(); }));
+            group.Add(ToggleRow("持仓重大新闻时暂停（效率 2 级）", _prefs.PauseOnNews, value => { _prefs.PauseOnNews = value; PrefsChanged?.Invoke(); }));
             group.Add(ToggleRow("静音新闻弹窗", _prefs.MuteNews, value => { _prefs.MuteNews = value; PrefsChanged?.Invoke(); }));
             group.Add(ToggleRow("进入个股自动开跑", _prefs.AutoResume, value => { _prefs.AutoResume = value; PrefsChanged?.Invoke(); }));
             group.Add(ToggleRow("显示监管关注度条", _prefs.ShowAttention, value => { _prefs.ShowAttention = value; PrefsChanged?.Invoke(); }));
@@ -956,9 +1105,14 @@ namespace StockSim.Unity
             identity.Add(_meta);
 
             var quote = Col("quote-block");
+            var quoteTop = Row("quote-top");
             Style(_last, "last");
+            Style(_regimeBadge, "regime-badge");
+            _regimeBadge.style.display = DisplayStyle.None;
+            quoteTop.Add(_last);
+            quoteTop.Add(_regimeBadge);
             Style(_change, "change");
-            quote.Add(_last);
+            quote.Add(quoteTop);
             quote.Add(_change);
 
             var stats = Row("stats");
@@ -985,6 +1139,17 @@ namespace StockSim.Unity
             return bar;
         }
 
+        readonly Label _response = Desk.Text("", "trade-response");
+        IVisualElementScheduledItem _responseTimer;
+        public void OrderFeedback(string message, bool ok)
+        {
+            _responseTimer?.Pause();
+            _response.text = message;
+            _response.style.color = ok ? Desk.Ink : Desk.Amber;
+            Show(_response, !string.IsNullOrEmpty(message));
+            _responseTimer = _response.schedule.Execute(() => Show(_response, false)).StartingIn(6500);
+        }
+
         VisualElement BuildTicket()
         {
             var card = new VisualElement();
@@ -1001,12 +1166,25 @@ namespace StockSim.Unity
             modes.style.marginTop = 0;
             modes.Add(_market);
             modes.Add(_limitMode);
+            modes.Add(_stopLossMode);
+            modes.Add(_takeProfitMode);
             card.Add(modes);
+
+            _levRow.style.marginTop = 4;
+            for (int i = 0; i < _levButtons.Length; i++)
+                _levRow.Add(_levButtons[i]);
+            card.Add(_levRow);
 
             var fields = Row("row");
             fields.style.marginTop = 8;
             fields.Add(Field("委托数量", _quantity));
-            fields.Add(Field("限价（元）", _limit));
+            var limitCol = new VisualElement();
+            limitCol.AddToClassList("field-col");
+            _limitCaption.AddToClassList("field-label");
+            _limit.AddToClassList("bare-field");
+            limitCol.Add(_limitCaption);
+            limitCol.Add(_limit);
+            fields.Add(limitCol);
             card.Add(fields);
 
             var step = Row("btn-row");
@@ -1025,11 +1203,16 @@ namespace StockSim.Unity
             trade.Add(_sell);
             trade.Add(_short);
             card.Add(trade);
+            _response.name = "trade-response";
+            Show(_response, false);
+            card.Add(_response);
             var roll = Row("btn-row");
             roll.Add(_roll);
             card.Add(roll);
             var extra = Row("btn-row");
+            extra.Add(_flatten);
             extra.Add(_cancel);
+            _flatten.style.display = DisplayStyle.None;
             card.Add(extra);
             card.Add(Kv("持仓成本", _cost));
             card.Add(Kv("持仓浮盈", _pnl));
@@ -1045,9 +1228,15 @@ namespace StockSim.Unity
             speeds.Add(_x1);
             speeds.Add(_x4);
             speeds.Add(_x16);
+            speeds.Add(_x32);
+            _x32.style.display = DisplayStyle.None;
             speeds.Add(_nextEvent);
             speeds.Add(_nextOpen);
             speeds.Add(_toClose);
+            _skipWeek.name = "skip-week";
+            _toClose.name = "to-close";
+            _nextOpen.name = "next-open";
+            _x32.name = "speed-32";
             speeds.Add(_skipWeek);
             _toClose.style.display = DisplayStyle.None;
             _skipWeek.style.display = DisplayStyle.None;

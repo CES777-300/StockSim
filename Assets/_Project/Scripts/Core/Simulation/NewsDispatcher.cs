@@ -6,6 +6,7 @@ namespace StockSim.Core
     {
         public readonly EventScheduler Events = new EventScheduler();
 
+        public readonly List<NewsEvent> LastPublished = new List<NewsEvent>();
         public const int TapeLength = 400;
 
         /// <summary>今天及最近发生的全部新闻，新的在后面。新闻页用它，不弹窗。</summary>
@@ -20,13 +21,19 @@ namespace StockSim.Core
         /// 把这一分钟的新闻作用到股票上。只有 relevant 认可的新闻进弹窗（持仓、正在看的、大事），
         /// 其余只进新闻页的滚动条。
         /// </summary>
-        public bool[] ApplyMinute(int day, int minute, IReadOnlyList<Book> books, bool live, List<NewsEvent> inbox, System.Predicate<NewsEvent> relevant)
+        public bool[] ApplyMinute(int day, int minute, IReadOnlyList<Book> books, bool live, List<NewsEvent> inbox, System.Predicate<NewsEvent> relevant, int sessionIndex = -1)
         {
+            LastPublished.Clear();
             var hit = new bool[books.Count];
             for (int i = 0; i < Events.Events.Count; i++)
             {
                 NewsEvent item = Events.Events[i];
-                if (item.Applied || item.TradingDayIndex != day || item.MinuteOfDay != minute)
+                if (item.Applied || item.TradingDayIndex != day)
+                    continue;
+                bool due = sessionIndex >= 0
+                    ? MatchesSessionIndex(item, books, sessionIndex, minute)
+                    : item.MinuteOfDay == minute;
+                if (!due)
                     continue;
                 Apply(item, books, hit);
                 item.Applied = true;
@@ -48,6 +55,7 @@ namespace StockSim.Core
                     ArchetypeId = item.ArchetypeId ?? "",
                     Applied = true
                 };
+                LastPublished.Add(copy);
                 Tape.Add(copy);
                 if (Tape.Count > TapeLength)
                     Tape.RemoveRange(0, Tape.Count - TapeLength);
@@ -63,13 +71,25 @@ namespace StockSim.Core
             Events.Events.RemoveAll(item => item.Applied && item.TradingDayIndex < day - 1);
         }
 
+        static bool MatchesSessionIndex(NewsEvent item, IReadOnlyList<Book> books, int sessionIndex, int fallbackMinute)
+        {
+            for (int b = 0; b < books.Count; b++)
+            {
+                if (!Targets(item, books[b]))
+                    continue;
+                int idx = books[b].Rules.SessionIndex(item.MinuteOfDay);
+                return idx >= 0 ? idx == sessionIndex : item.MinuteOfDay == fallbackMinute;
+            }
+            return item.MinuteOfDay == fallbackMinute;
+        }
+
         // Use the completed bar, never a later quote. A sector reaction is equal-weighted.
         public void RecordReactions(int day, int minute, CivilDate date, IReadOnlyList<Book> books)
         {
             for (int i = Tape.Count - 1; i >= 0; i--)
             {
                 NewsEvent item = Tape[i];
-                if (item.TradingDayIndex != day || item.MinuteOfDay != minute) break;
+                if (item.TradingDayIndex != day) break;
                 if (item.AffectedCount != 0) continue;
                 item.DateText = date.ToString();
                 long total = 0;
@@ -98,7 +118,7 @@ namespace StockSim.Core
             {
                 if (!Targets(item, books[i]))
                     continue;
-                books[i].Engine.Prices.ApplyFairDelta(item.FairDeltaBps);
+                if (books[i].Drivers == null) books[i].Engine.Prices.ApplyFairDelta(item.FairDeltaBps);
                 if (item.DurationDays > 0 && books[i].Operations != null && EarningsCalendar.IsOperating(item.Metric))
                 {
                     // 经营指标按指标自己的方向变：成本上升是利空，但成本这一项要往上走。
@@ -106,6 +126,7 @@ namespace StockSim.Core
                     int shock = item.MetricSign == 0 ? item.FairDeltaBps : item.MetricSign * size;
                     books[i].Operations.Apply(EarningsCalendar.IndicatorFor(item.Metric), shock, item.DurationDays);
                 }
+                books[i].Drivers?.News(item);
                 hit[i] = true;
             }
         }

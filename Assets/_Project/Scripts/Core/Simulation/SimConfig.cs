@@ -14,6 +14,8 @@ namespace StockSim.Core
         public Scenario Chapter;
         public bool Investigation;
         public bool UpdatedModel = true;
+        public int MarketModel;
+        public bool CampaignV3 = true;
         public int WarmupDays;
         public TemplateEngine News;
         public Money ResearchFee = Money.FromYuan(5000);
@@ -53,6 +55,7 @@ namespace StockSim.Core
             JsonValue events = JsonValue.ReadFile(Path.Combine(directory, "events", "m1.json"));
 
             var config = new SimConfig();
+            config.MarketModel = market.Has("marketModel") ? market.Require("marketModel").AsInt() : 0;
             config.Rules = ReadRules(exchange);
             config.Company = new Company
             {

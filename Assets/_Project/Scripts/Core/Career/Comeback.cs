@@ -174,11 +174,26 @@ namespace StockSim.Core
         public Money Outside;
     }
 
+    public readonly struct ContestStanding
+    {
+        public readonly string Name;
+        public readonly int ReturnBps;
+        public readonly bool IsPlayer;
+        public ContestStanding(string name, int returnBps, bool isPlayer)
+        {
+            Name = name;
+            ReturnBps = returnBps;
+            IsPlayer = isPlayer;
+        }
+    }
+
     /// <summary>比赛进行中的状态。</summary>
     public sealed class ContestEntry
     {
         public Money StartEquity;
         public int DaysLeft;
+        public int TotalDays;
+        public int StartDay;
     }
 
     /// <summary>重新赚本金这一块的全部状态：工作、考核、借贷、比赛。</summary>
@@ -199,6 +214,7 @@ namespace StockSim.Core
         public bool EverBorrowed;
         public readonly List<string> PassedFirms = new List<string>();
         public int ContestsWon;
+        public int GoodShifts;
         public Money Earned;
 
         public bool Passed(string firmId)
@@ -223,6 +239,26 @@ namespace StockSim.Core
                     rank++;
             }
             return rank;
+        }
+
+        static readonly string[] RivalNames = { "短线游资 · 林骁", "量化私募 · 深蓝七号", "价值老将 · 陈伯", "波动猎手 · 苏岚", "民间黑马 · 阿哲" };
+
+        /// <summary>生成实盘赛期间每日实时演进的对手榜单，用于生涯页即时追踪排名。</summary>
+        public static List<ContestStanding> LiveBoard(int myReturnBps, int elapsedDays, ulong seed)
+        {
+            var rows = new List<ContestStanding>(RivalNames.Length + 1);
+            int days = Math.Max(1, elapsedDays);
+            for (int i = 0; i < RivalNames.Length; i++)
+            {
+                var rng = new PcgRandom(seed ^ ((ulong)(i + 1) * 0x9E3779B97F4A7C15UL));
+                int bps = 0;
+                for (int d = 0; d < days; d++)
+                    bps += rng.Range(-220, 265);
+                rows.Add(new ContestStanding(RivalNames[i], bps, false));
+            }
+            rows.Add(new ContestStanding("你（当前账号）", myReturnBps, true));
+            rows.Sort((a, b) => b.ReturnBps.CompareTo(a.ReturnBps));
+            return rows;
         }
 
         public static CreditGrade Better(CreditGrade grade)

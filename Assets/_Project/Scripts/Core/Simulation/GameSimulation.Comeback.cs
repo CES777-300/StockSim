@@ -39,14 +39,18 @@ namespace StockSim.Core
             return CommandResult.Success("已上岗 · " + job.Name + (job.Id == "night_desk" && _updatedModel ? "，执勤后收盘结算，底薪 " : "，每日收盘结算，底薪 ") + job.Wage.ToYuanString() + " 元");
         }
 
-        public CommandResult FinishShift(string jobId, int score)
+        public CommandResult FinishShift(string jobId, int score, params int[] misprints)
         {
             if (Phase != SessionPhase.Trading || Imprisoned || _comeback.Job?.Id != jobId || string.IsNullOrEmpty(jobId))
                 return CommandResult.Fail("当前岗位不可执勤");
             if (_comeback.DutyDay == _day || score < 0 || score > 100)
                 return CommandResult.Fail("本日班次已结束或成绩无效");
-            Note(new ShiftCommand(jobId, score));
+            if (!ValidProofs(jobId, score, misprints))
+                return CommandResult.Fail("交班校样与成绩不一致。");
+            Note(new ShiftCommand(jobId, score, misprints));
             var state = _comeback;
+            string jobName = state.Job.Name;
+            int penalty = CareerProjects && jobId == "editor" ? EditorBonusPenalty : 0;
             state.DutyDay = _day;
             state.Satisfaction = Math.Max(0, Math.Min(100, state.Satisfaction + (score - 60) / 2));
             if (state.Satisfaction < 25)
@@ -59,9 +63,31 @@ namespace StockSim.Core
             }
             else
             {
-                state.ShiftBonus = Money.FromUnits(state.Job.Wage.Units * state.Satisfaction * score / 10000);
+                // 高表现执勤发放 3 倍绩效奖金，且每累积 3 次高分执勤可修复一档信用评级。
+                long mult = score >= 80 ? 3L : 1L;
+                state.ShiftBonus = Money.FromUnits(state.Job.Wage.Units * state.Satisfaction * score * mult / 10000L);
+                if (penalty > 0)
+                    state.ShiftBonus = Money.FromUnits(state.ShiftBonus.Units * (100 - penalty) / 100);
+                string creditNote = "";
+                if (score >= 80)
+                {
+                    state.GoodShifts++;
+                    if (state.GoodShifts % 3 == 0 && _career.Credit != CreditGrade.A)
+                    {
+                        _career.Credit = ComebackState.Better(_career.Credit);
+                        creditNote = "    信用修复至 " + _career.Credit;
+                    }
+                }
                 state.ShiftReport = "满意度 " + state.Satisfaction + " / 100    底薪 " + state.Job.Wage.ToYuanString()
-                    + " 元    奖金 " + state.ShiftBonus.ToYuanString() + " 元，收盘结算。";
+                    + " 元    奖金 " + state.ShiftBonus.ToYuanString() + " 元" + creditNote + "，收盘结算。";
+            }
+            if (CareerProjects)
+            {
+                if (penalty > 0) state.ShiftReport += " 旧稿未勘误，本班奖金扣减 " + penalty + "%。";
+                if (jobId == "editor") state.ShiftReport += " " + PublishCorrections(score, misprints);
+                LogCareer(jobName + "执勤 " + score + " 分。" + state.ShiftReport);
+                string project = ProjectShift(jobId, score);
+                if (project.Length > 0) state.ShiftReport += " " + project;
             }
             return CommandResult.Success(state.ShiftReport);
         }
@@ -165,7 +191,7 @@ namespace StockSim.Core
             if (Account.Spendable.Units < terms.Fee.Units)
                 return CommandResult.Fail("报名费不够");
             Inject(Money.Zero - terms.Fee);
-            _comeback.Contest = new ContestEntry { StartEquity = Equity(), DaysLeft = terms.Days };
+            _comeback.Contest = new ContestEntry { StartEquity = Equity(), DaysLeft = terms.Days, TotalDays = terms.Days, StartDay = _day };
             return CommandResult.Success("报名" + terms.Name + "，" + terms.Days + " 个交易日后按收益率排名");
         }
 
@@ -216,6 +242,7 @@ namespace StockSim.Core
             TickLoan();
             TickChallenge();
             TickContest();
+            TickProject();
         }
 
         void TickLoan()
@@ -330,6 +357,8 @@ namespace StockSim.Core
         void LiquidateAll()
         {
             _orders.CancelAll(this);
+            RecordAutomaticClose(ActiveTicker, Account.Position, Market.Prices.Last, Money.Zero, "考核清仓");
+            ReleaseShortCollateral(Account.Position);
             Account.Cash += PositionValue(Account.Position, Market.Prices.Last);
             PosSnap.Clear(Account.Position);
             var parked = new Position();
@@ -341,9 +370,20 @@ namespace StockSim.Core
                 if (book == null)
                     continue;
                 pair.Value.CopyTo(parked);
+                RecordAutomaticClose(pair.Key, parked, book.Engine.Prices.Last, Money.Zero, "考核清仓");
+                ReleaseShortCollateral(parked);
                 Account.Cash += PositionValue(parked, book.Engine.Prices.Last);
             }
             _positions.Clear();
+        }
+
+        void ReleaseShortCollateral(Position position)
+        {
+            if (position.Quantity >= 0)
+                return;
+            Account.ReservedCash -= Money.FromUnits(position.CostUnits + position.MarginUnits);
+            if (Account.ReservedCash.Units < 0)
+                Account.ReservedCash = Money.Zero;
         }
 
         string FirmName(string id)

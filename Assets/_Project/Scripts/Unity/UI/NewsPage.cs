@@ -114,6 +114,12 @@ namespace StockSim.Unity
 
         static string Source(NewsEvent item)
         {
+            if (item.ArchetypeId.StartsWith("case:"))
+            {
+                int end = item.Headline.IndexOf('】');
+                if (item.Headline.StartsWith("【") && end > 1) return item.Headline.Substring(1, end - 1);
+                return item.ArchetypeId == "case:4" ? "调查组 · 核验公告" : "调查组 · 线索摘录";
+            }
             if (item.IsSocial) return "市声 · 社区动态";
             if (item.Headline.Contains("公告") || item.Headline.Contains("季报")) return "公司披露";
             if (!string.IsNullOrEmpty(item.Sector)) return "产业观察";
@@ -129,12 +135,13 @@ namespace StockSim.Unity
                 : item.AffectedCount + " 个品种当分钟平均    " + move;
         }
 
-        static string Explain(NewsEvent item, string sector)
+        static string Explain(GameSimulation sim, NewsEvent item, string sector)
         {
             string m = BusinessCopy.Metric(item.Metric, sector) ?? "";
-            if (item.ArchetypeId.StartsWith("case:"))
-                return item.ArchetypeId == "case:4" ? "联合披露已发布。手记里保留了每份材料的时间和你当时提交的判断，可以逐条核对。"
-                    : "核验时请分清接触、采购和股权交易。签字人、签约对象与合同标的都要对得上。原始线索已收进手记。";
+            if (item.ArchetypeId == "case:0") return sim.CaseQuestion + " 这是首份材料。第二日的文件会说明核对标准。";
+            if (item.ArchetypeId == "case:1") return sim.CaseGuide + " 将这条规则与手记里的第一份材料对读。";
+            if (item.ArchetypeId == "case:2") return sim.CaseGuide + " 独立核验材料已收录。请在第 5 日 10:30 前到手记提交判断。";
+            if (item.ArchetypeId == "case:4") return sim.CaseReview;
             if (m == "平均保费" || m == "新签保单量") return "一张新保单会带来保费，也会增加未来的赔付责任。下一期经营简报中，承保规模和赔付支出需要放在一起读。";
             if (m == "运营成本" || m == "服务能力" || m == "正常运营网点占比") return "固定开支按月支付，实际业务量却每天在变。分支机构处理的申请越少，每份合同分摊到的开支就越高。";
             if (m == "平均服务价格" || m == "服务费率") return "现有合同通常要到续约时才会采用新费率，本期收入还取决于续签率和客户数量。";
@@ -168,7 +175,7 @@ namespace StockSim.Unity
             sheet.Add(Desk.Text(phone ? "@市场观察员   ·   " + scope : scope + "    /    " + (item.Major ? "要闻" : "快讯"), "byline"));
             sheet.Add(Desk.Text(item.Headline, "lead"));
             sheet.Add(Desk.Text(phone ? "跟帖   ·   数据编辑" : "记者手记", "byline"));
-            sheet.Add(Desk.Text(Explain(item, book?.Sector ?? item.Sector), "article-text"));
+            sheet.Add(Desk.Text(Explain(sim, item, book?.Sector ?? item.Sector), "article-text"));
             if (!string.IsNullOrEmpty(item.Metric))
             {
                 string detail = BusinessCopy.Metric(item.Metric, book?.Sector ?? item.Sector) + (item.MetricSign == 0 ? "" : item.MetricSign > 0 ? "上升" : "下降");
@@ -194,8 +201,10 @@ namespace StockSim.Unity
                 sheet.Add(Desk.Text(ch.Start.Year + "    /    " + ch.Title, "lead"));
                 sheet.Add(Desk.Text(ch.Intro, "article-text"));
                 sheet.Add(Desk.Text(string.Join("   ·   ", ch.Names), "byline"));
-                sheet.Add(Desk.Text("期限 " + ch.Days + " 个交易日。完成至少一笔成交，期末考核净值达到起点的 " + ch.Target +
-                    "%。工作收入、奖金和自营拨款不计入。到手记页核验收购传闻。", "article-text"));
+                sheet.Add(Desk.Text("期限 " + ch.Days + " 个交易日。" + ch.Requirements(sim.CampaignV3) +
+                    "工作收入、奖金和自营拨款不计入。点上方「目标」可查看每一项的进度和差额。", "article-text"));
+                if (sim.Investigation)
+                    sheet.Add(Desk.Text("本期调查    " + sim.CaseTitle + "    /    第 5 日 10:30 截稿。打开「手记」核对证据。", "byline"));
                 return sheet;
             }
             sheet.Add(Desk.Text("临江精密走向海外，供货谈判能否变成订单？", "lead"));
@@ -204,6 +213,7 @@ namespace StockSim.Unity
             sheet.Add(Desk.Text("本局速览    /    " + DifficultyPreset.Label(sim.Hardcore ? DifficultyPreset.Hardcore : SessionLaunch.Difficulty), "byline"));
             sheet.Add(Desk.Text((sim.Banking.Resident ? "本国居民从东方市场开始，银行页可以查看其他市场的开通条件。" : "五个市场均可浏览，各市场的交易时间、费用和交收规则见帮助。") +
                 (sim.Hardcore ? " 硬核模式中，破产或入狱会结束本局。" : " 在生涯页可以体验工作、参加考核。"), "article-text"));
+            sheet.Add(Desk.Text(sim.MentorNext, "article-text"));
             sheet.Add(Desk.Text("首日导读    搜索 LJ001 查看临江精密。空心圆标记报道发布的位置。新闻可能改变订单、成本和季报，也可能只是改变市场情绪。", "article-text"));
             return sheet;
         }

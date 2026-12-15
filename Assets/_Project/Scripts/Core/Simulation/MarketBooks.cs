@@ -6,6 +6,11 @@ namespace StockSim.Core
     {
         readonly List<Book> _items = new List<Book>();
         readonly HashSet<string> _halted = new HashSet<string>();
+        MarketClimate _climate;
+        bool _nationalTeamAnnounced;
+        public int ModelVersion { get; private set; }
+        public bool NationalTeamActive { get; private set; }
+        public int DongfangIndexBps { get; private set; }
 
         public IReadOnlyList<Book> Items => _items;
         public int Count => _items.Count;
@@ -15,9 +20,12 @@ namespace StockSim.Core
         public void Build(SimConfig config)
         {
             _items.Clear();
+            ModelVersion = config.MarketModel;
+            _climate = ModelVersion == 2 ? new MarketClimate(config.Seed) : null;
             if (config.Listings.Count == 0)
             {
                 _items.Add(Make(config, config.Rules, config.Company.Name, config.Company.Ticker, config.StartPrice, config.FloatShares, "其他", "main", -1, MixSeed(config.Seed, config.Company.Ticker)));
+                _climate?.Connect(_items);
                 return;
             }
 
@@ -29,6 +37,7 @@ namespace StockSim.Core
                     rules = config.Rules;
                 _items.Add(Make(config, rules, listing.Name, listing.Ticker, listing.StartPrice, listing.FloatShares, listing.Sector, listing.Board, listing.LimitBps, MixSeed(config.Seed, listing.Ticker)));
             }
+            _climate?.Connect(_items);
         }
 
         public Book Find(string ticker)
@@ -55,15 +64,21 @@ namespace StockSim.Core
         public void ClearHalts()
         {
             _halted.Clear();
+            NationalTeamActive = false;
+            _nationalTeamAnnounced = false;
+            DongfangIndexBps = 0;
         }
 
-        public Candle StepMinute(int day, int minute, bool[] hit, MarketEngine active)
+        public Candle StepMinute(int day, int minute, bool[] hit, MarketEngine active, int sessionIndex = -1)
         {
+            _climate?.Advance(sessionIndex >= 0 ? sessionIndex : minute);
             Candle candle = default(Candle);
             for (int i = 0; i < _items.Count; i++)
             {
-                Candle stepped = StepOne(_items[i], day, minute, hit != null && i < hit.Length && hit[i]);
-                if (_items[i].Engine == active)
+                Book book = _items[i];
+                int localMinute = sessionIndex >= 0 ? book.Rules.MinuteAtSessionIndex(sessionIndex) : minute;
+                Candle stepped = StepOne(book, day, localMinute, hit != null && i < hit.Length && hit[i]);
+                if (book.Engine == active)
                     candle = stepped;
             }
             return candle;
@@ -88,19 +103,22 @@ namespace StockSim.Core
                 return frozen;
             }
 
-            int impulse = hit ? book.Engine.Prices.ImpulseTicks() : 0;
+            int impulse = hit && book.Drivers == null ? book.Engine.Prices.ImpulseTicks() : 0;
             return book.Engine.Step(ref book.Rng, day, minute, impulse, hit);
         }
 
         public void BeginDay()
         {
+            _climate?.Open();
             for (int i = 0; i < _items.Count; i++)
             {
                 Book book = _items[i];
                 int limitBps = book.LimitBps >= 0 ? book.LimitBps : book.Rules.LimitBps;
                 book.Engine.BeginDay(book.PreviousClose, book.Rules, limitBps);
                 int drift = book.Engine.Prices.DailyDriftBps;
-                if (drift > 0)
+                if (book.Drivers != null)
+                    book.Drivers.Open();
+                else if (drift > 0)
                     book.Engine.Prices.ApplyFairDelta(book.Rng.Range(-drift, drift + 1));
             }
         }
@@ -142,7 +160,9 @@ namespace StockSim.Core
             book.LastReport = report;
             book.LastSurpriseBps = surprise;
             book.LastEarningsHeadline = EarningsCalendar.Headline(book.Name, report, surprise);
-            if (surprise != 0)
+            if (book.Drivers != null)
+                book.Drivers.Report(report, surprise);
+            else if (surprise != 0)
                 book.Engine.Prices.ApplyFairDelta(surprise);
             book.ConsensusProfit = report.Profit;
         }
@@ -177,6 +197,53 @@ namespace StockSim.Core
             {
                 if (sum[pair.Key] / pair.Value <= -breaker[pair.Key])
                     _halted.Add(pair.Key);
+            }
+        }
+
+        public void UpdateNationalTeam(bool live, int day, int minute, List<NewsEvent> inbox)
+        {
+            long sum = 0;
+            int n = 0;
+            for (int i = 0; i < _items.Count; i++)
+            {
+                Book book = _items[i];
+                if (book.Rules.Id != "dongfang" || book.PreviousClose.Units <= 0)
+                    continue;
+                sum += book.ChangeBps();
+                n++;
+            }
+            if (n == 0)
+                return;
+            DongfangIndexBps = (int)(sum / n);
+            if (!live)
+                return;
+            // 当东方指数盘中跌幅超过 1.8% 时，平准基金实质入场托举核心权重股。
+            if (DongfangIndexBps <= -180)
+            {
+                NationalTeamActive = true;
+                for (int i = 0; i < _items.Count; i++)
+                {
+                    Book book = _items[i];
+                    if (!book.IsNationalTeamCore)
+                        continue;
+                    if (book.Drivers != null)
+                        book.Drivers.OnFill(18);
+                    else
+                        book.Engine.Prices.Nudge(1);
+                }
+                if (!_nationalTeamAnnounced && inbox != null)
+                {
+                    _nationalTeamAnnounced = true;
+                    inbox.Insert(0, new NewsEvent
+                    {
+                        TradingDayIndex = day,
+                        MinuteOfDay = minute,
+                        Headline = "盘中异动：东方平准基金疑似入场承接银行与权重股，逆势大额砸盘将触发严密监管。",
+                        Major = true,
+                        Exchange = "dongfang",
+                        Applied = true
+                    });
+                }
             }
         }
 
@@ -259,12 +326,15 @@ namespace StockSim.Core
             book.Engine.Prices.TickUnits = rules.TickUnits;
             // 加密看链上数据、大宗看供需报告，都不出季报。
             bool listedCompany = book.Board != "coin" && book.Board != "future";
-            book.Operations = listedCompany ? EarningsCalendar.Plant(start, floatShares, seed) : null;
+            book.Operations = listedCompany ? EarningsCalendar.Plant(start, floatShares, seed,
+                config.MarketModel == 2 ? Exposure.For(book).Multiple : 20) : null;
             book.Seed = seed;
             if (listedCompany)
                 book.People = Management.Seat(name, seed);
             book.ConsensusProfit = listedCompany ? book.Operations.Profit : Money.Zero;
             book.LastEarningsHeadline = "";
+            book.IsNationalTeamCore = rules.Id == "dongfang" && (ticker == "DF002" || ticker == "LJ001" || ticker == "DF003"
+                || book.Sector == "银行" || book.Sector == "电力公用" || book.Sector == "油气");
             return book;
         }
     }
@@ -279,6 +349,7 @@ namespace StockSim.Core
         public Money PreviousClose;
         public PcgRandom Rng;
         public MarketEngine Engine;
+        public MarketDynamics Drivers;
         public string Sector = "其他";
         public string Board = "main";
         public int LimitBps = -1;
@@ -298,6 +369,13 @@ namespace StockSim.Core
         public int ResearchDay = -1000;
         /// <summary>两地上市：另一边的代码；没有为空。</summary>
         public string DualOf = "";
+        public int LastRollDay = -100;
+        public bool IsNationalTeamCore;
+        /// <summary>真实持久化撮合盘口：由每分钟市场做市流动性和玩家限价单共同维护。</summary>
+        public readonly OrderBook LiveBook = new OrderBook();
+        public int BookClockKey = -1;
+        public int LimitUpSealShares;
+        public int LimitDownSealShares;
 
         public static int QuoteChangeBps(long diffUnits, long previousUnits) =>
             previousUnits <= 0 ? 0 : (int)Money.DivRound(diffUnits * 10000L, previousUnits);

@@ -84,14 +84,14 @@ namespace StockSim.Core
         }
 
         /// <summary>
-        /// 按流通市值种下季度经营：约 20 倍市盈率，净利率在 6%–25% 之间按种子定。
+        /// 按流通市值与行业估值倍数初始化季度经营。旧版存档保留 20 倍。
         /// 销量固定 1000 份，产能留 20% 余量，成本和费用按 7:3 分。
         /// </summary>
-        public static OperatingModel Plant(Money start, long floatShares, ulong seed)
+        public static OperatingModel Plant(Money start, long floatShares, ulong seed, int multiple = 20)
         {
             long price = start.Units > 0 ? start.Units : Money.FromYuan(10).Units;
             long shares = floatShares > 0 ? floatShares : 1000000L;
-            long quarterlyProfit = checked(price * shares) / 80L;
+            long quarterlyProfit = checked(price * shares) / (4L * Math.Max(1,multiple));
             long marginBps = 600L + (long)(seed % 1901UL);
             long revenue = quarterlyProfit * 10000L / marginBps;
             long spend = revenue - quarterlyProfit;

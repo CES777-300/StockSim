@@ -4,8 +4,17 @@ namespace StockSim.Core
     {
         public readonly string JobId;
         public readonly int Score;
-        public ShiftCommand(string jobId, int score) { JobId = jobId; Score = score; }
-        public CommandResult Apply(GameSimulation simulation) => simulation.FinishShift(JobId, Score);
+        readonly int[] _misprints;
+        public System.Collections.Generic.IReadOnlyList<int> Misprints => _misprints ?? System.Array.Empty<int>();
+
+        public ShiftCommand(string jobId, int score, params int[] misprints)
+        {
+            JobId = jobId;
+            Score = score;
+            _misprints = misprints == null ? System.Array.Empty<int>() : (int[])misprints.Clone();
+        }
+
+        public CommandResult Apply(GameSimulation simulation) => simulation.FinishShift(JobId, Score, _misprints);
     }
 
     public sealed class TakeJobCommand : ICommand

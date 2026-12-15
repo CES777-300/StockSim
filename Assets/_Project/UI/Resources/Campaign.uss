@@ -1,0 +1,40 @@
+.screen .mission-strip { flex-direction: row; align-items: center; height: 40px; flex-shrink: 0; padding: 0 8px 0 13px; margin-bottom: 3px; border-left-width: 3px; border-left-color: #d7e0ed; background-color: #191b1f; }
+.mission-title { flex-shrink: 0; padding-right: 16px; border-right-width: 1px; border-right-color: #556272; font-size: 16px; color: white; -unity-font-definition: resource("NotoSansSC-Medium"); margin-right: 18px; }
+.mission-line { flex-grow: 1; flex-basis: 0; min-width: 0; font-size: 15px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.screen .mission-strip .btn { flex-grow: 0; flex-shrink: 0; flex-basis: auto; padding: 0 15px; margin-left: 9px; height: 30px; min-width: 78px; font-size: 15px; background-color: #303741; border-color: #47515e; }
+.screen .mission-strip .btn:hover { background-color: #454f60; color: white; }
+.screen .mission-strip .urgent-action { background-color: #ffe09f; color: #16181d; }
+.mission-actions { flex-direction: row; flex-shrink: 0; margin: 8px 0; }
+.screen .mission-actions Button { flex-grow: 1; flex-basis: 0; min-height: 42px; font-size: 17px; white-space: normal; margin: 4px; }
+.screen .mission-actions Button.mission-choice { min-height: 102px; background-color: #202936; border-color: #5b718b; color: white; border-width: 1px; padding: 13px 17px; -unity-text-align: middle-left; }
+.screen .mission-actions Button.mission-choice:hover { background-color: #343f4f; border-color: white; }
+.screen Button.more-link { margin: 6px 0; padding: 11px 16px; border-color: #374253; background-color: #202733; color: #fff; font-size: 17px; }
+.screen Button.more-link:hover { background-color: #343f4f; border-color: #c3cbd5; }
+.mission-section { font-size: 22px; margin: 6px 0 11px; color: white; -unity-font-definition: resource("NotoSansSC-Medium"); white-space: normal; }
+.mission-copy { font-size: 17px; color: #d5dce5; white-space: normal; margin: 5px 0 12px; }
+.mission-goal { font-size: 17px; margin: 2px 0; padding: 9px 13px; background-color: #292927; color: #ffe09f; white-space: normal; }
+.mission-goal.met { background-color: #182327; color: #c9e4db; }
+.screen .board-row .wordmark { color: #ffffff; }
+.screen .board-row .btn.is-on, .screen .board-row .btn.is-on:hover { background-color: #f0f2f5; color: #11151c; border-color: #f0f2f5; }
+.screen .board-row .btn { color: #c7cdd6; }
+.screen .status { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.journal-tabs { flex-direction: row; flex-shrink: 0; align-items: center; margin: 5px 0 16px; }
+.journal-tabs .mission-section { margin-right: 30px; }
+.screen .journal-tabs Button { margin: 0 10px 0 0; font-size: 17px; min-height: 39px; padding: 3px 22px; }
+.mission-question { font-size: 25px; color: white; white-space: normal; margin: 3px 0 18px; }
+.case-board { flex-direction: row; flex-shrink: 0; margin-bottom: 12px; }
+.case-rail { width: 27%; margin-right: 20px; }
+.screen Button.case-folder { flex-grow: 1; min-height: 95px; white-space: normal; background-color: #20262f; border-width: 1px; border-color: #38404a; color: #e6e9ec; padding: 10px 22px; font-size: 18px; -unity-text-align: middle-left; margin: 0 0 8px; }
+.screen Button.case-folder:hover { border-color: #f0cf83; }
+.screen Button.case-folder.is-on { background-color: #332e24; border-color: #e4c283; color: #ffe3aa; }
+.case-document { background-color: #f0ece4; padding: 22px 32px; flex-basis: 0; flex-grow: 1; border-radius: 5px; margin-bottom: 8px; }
+.case-head { font-size: 17px; color: #665747; border-bottom-width: 1px; border-bottom-color: #afa493; padding-bottom: 11px; }
+.case-body { font-size: 23px; white-space: normal; color: #131516; margin: 12px 0 15px; }
+.case-compare { font-size: 17px; color: #4c443d; margin: 3px 0 9px; white-space: normal; }
+.screen .case-document Button.case-mark { background-color: #f7f5f2; color: #222222; border-color: #b9b5ad; }
+.screen .case-document Button.case-mark.is-on, .screen .case-document Button.case-mark:hover { background-color: #24262a; color: white; }
+.screen #journal .bare-field { margin: 8px 0; min-height: 35px; }
+.screen .outlook-heading { margin-right: 18px; }
+.screen .ticket .trade-response { white-space: normal; flex-shrink: 0; margin-top: 4px; padding: 4px 8px; font-size: 15px; background-color: #252c35; }
+.screen .review-title { color: #f5f5f5; font-size: 22px; -unity-font-definition: resource("NotoSansSC-Medium"); }
+.screen .review-details { font-size: 18px; color: #e8ecf1; -unity-paragraph-spacing: 4px; }

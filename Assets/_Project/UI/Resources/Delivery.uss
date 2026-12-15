@@ -1,6 +1,4 @@
-/* 外卖骑行 · 跑单界面
-   仅由 DeliveryArcade 挂到自己的 Root 上；配色与 Market.uss 的终端风格一致：
-   深色 #0c0c0c / 蓝 #bdbdbd / 琥珀 #bcbcbc / 绿 #b1b1b1 / 红 #6f6f6f。 */
+/* 外卖骑行 · 夜城霓虹配色（与新终端 Obsidian-Navy 主题一致） */
 
 .arcade-root {
     position: absolute;
@@ -8,8 +6,8 @@
     right: 0;
     top: 0;
     bottom: 0;
-    background-color: #080808;
-    color: #fdfdfd;
+    background-color: #0b0f17;
+    color: #f1f5f9;
     font-size: 15px;
     -unity-font-definition: resource("NotoSansSC-Regular");
     overflow: hidden;
@@ -25,7 +23,7 @@
     bottom: 0;
     align-items: center;
     justify-content: center;
-    background-color: rgba(7, 7, 7, 0.93);
+    background-color: rgba(7, 10, 18, 0.90);
     padding: 18px;
 }
 
@@ -33,15 +31,15 @@
     width: 760px;
     max-width: 96%;
     max-height: 94%;
-    background-color: #131313;
+    background-color: #111827;
     border-width: 1px;
-    border-color: #3b3b3b;
-    border-radius: 4px;
+    border-color: #38bdf8;
+    border-radius: 8px;
     padding: 26px 30px;
 }
 
 .arcade-kicker {
-    color: #bdbdbd;
+    color: #38bdf8;
     letter-spacing: 2px;
     font-size: 14px;
     margin-bottom: 6px;
@@ -50,21 +48,21 @@
 .arcade-title {
     font-size: 34px;
     -unity-font-definition: resource("NotoSansSC-Bold");
-    color: #fdfdfd;
+    color: #f8fafc;
     margin-bottom: 10px;
     white-space: normal;
 }
 
 .arcade-lead {
     font-size: 17px;
-    color: #d9d9d9;
+    color: #cbd5e1;
     white-space: normal;
     margin-bottom: 12px;
 }
 
 .arcade-divider {
     height: 1px;
-    background-color: #2a2a2a;
+    background-color: #1e293b;
     margin: 12px 0;
 }
 
@@ -76,35 +74,35 @@
 .arcade-key {
     flex-direction: row;
     align-items: center;
-    background-color: #191919;
+    background-color: #162033;
     border-width: 1px;
-    border-color: #303030;
-    border-radius: 4px;
+    border-color: #283650;
+    border-radius: 5px;
     padding: 5px 10px;
     margin: 0 8px 8px 0;
 }
 
 .arcade-key-cap {
-    color: #bcbcbc;
+    color: #fbbf24;
     font-size: 14px;
     -unity-font-definition: resource("NotoSansSC-Medium");
     margin-right: 8px;
 }
 
 .arcade-key-desc {
-    color: #cccccc;
+    color: #cbd5e1;
     font-size: 14px;
 }
 
 .arcade-note {
-    color: #bcbcbc;
+    color: #fbbf24;
     font-size: 15px;
     white-space: normal;
     margin-top: 8px;
 }
 
 .arcade-practice {
-    color: #b1b1b1;
+    color: #22d385;
     font-size: 15px;
     white-space: normal;
     margin-top: 8px;
@@ -120,12 +118,12 @@
 /* ---------- 按钮（覆盖 Market.uss 的通用 Button 样式） ---------- */
 
 Button.arcade-btn {
-    background-color: #1f1f1f;
+    background-color: #182234;
     background-image: none;
     border-width: 1px;
-    border-color: #303030;
-    border-radius: 4px;
-    color: #fdfdfd;
+    border-color: #283650;
+    border-radius: 5px;
+    color: #f1f5f9;
     font-size: 16px;
     height: 44px;
     padding: 0 22px;
@@ -135,23 +133,23 @@ Button.arcade-btn {
 }
 
 Button.arcade-btn:hover {
-    background-color: #303030;
-    border-color: #9d9d9d;
+    background-color: #22304a;
+    border-color: #38bdf8;
 }
 
 Button.arcade-btn:active {
-    background-color: #3d3d3d;
+    background-color: #162a42;
 }
 
 Button.arcade-primary {
-    background-color: #666666;
-    border-color: #848484;
+    background-color: #0284c7;
+    border-color: #38bdf8;
     color: #ffffff;
 }
 
 Button.arcade-primary:hover {
-    background-color: #787878;
-    border-color: #ababab;
+    background-color: #0ea5e9;
+    border-color: #7dd3fc;
 }
 
 Button.arcade-ghost {

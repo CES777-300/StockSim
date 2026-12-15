@@ -30,10 +30,31 @@ namespace StockSim.Core
             return result;
         }
 
+        public Money QuoteFill(Side side, int quantity)
+        {
+            Book book = ActiveBook();
+            if (book.Drivers != null && Rules.SlippageLotsPerExtraTick > 0)
+                return new ExecutionLadder(book, side, Clock).Price(quantity);
+            var p = Market.Prices;
+            return OrderExecutor.MarketFillPrice(p.Last, side, quantity, Rules, p.LimitUpPrice, p.LimitDownPrice);
+        }
+
+        // Older saves crossed limits against last, even when market orders slipped.
+        internal Money LimitMatchPrice(Side side, int quantity, Money last) =>
+            ActiveBook().Drivers == null ? last : QuoteFill(side, quantity);
+
+        public Money QuoteLimit(Side side, int quantity, Money limit)
+        {
+            Money price = LimitMatchPrice(side, quantity, Market.Prices.Last);
+            return OrderExecutor.IsMarketable(side, limit, price) ? price : limit;
+        }
+
         public DepthBand? EstimateBand(Side side, int level)
         {
             if (level < 1 || level > 5) throw new ArgumentOutOfRangeException(nameof(level));
             int depth = Rules.SlippageLotsPerExtraTick;
+            Book book = ActiveBook();
+            if (book.Drivers != null && depth > 0) return new ExecutionLadder(book, side, Clock).Band(level);
             if (depth <= 0 && level > 1) return null;
             long batch = (long)Math.Max(1, depth) * Math.Max(1, Rules.LotSize);
             if (batch > int.MaxValue / level) return null;
@@ -45,6 +66,127 @@ namespace StockSim.Core
             bool capped = depth <= 0 || price.Units == (side == Side.Buy ? p.LimitUpPrice : p.LimitDownPrice).Units;
             return new DepthBand(price, (int)batch * level, capped);
         }
+
+        /// <summary>统计当前品种在指定价位和方向上玩家自己挂出的未成交限价单总量。</summary>
+        public int PlayerRestingShares(Side side, Money price)
+        {
+            int total = 0;
+            for (int i = 0; i < _orders.OpenOrders.Count; i++)
+            {
+                Order o = _orders.OpenOrders[i];
+                if (o.Status != OrderStatus.Open || o.Type != OrderType.Limit)
+                    continue;
+                string ticker = string.IsNullOrEmpty(o.Ticker) ? ActiveTicker : o.Ticker;
+                if (ticker == ActiveTicker && o.Side == side && o.LimitPrice.Units == price.Units)
+                    total += o.Quantity;
+            }
+            return total;
+        }
+
+        /// <summary>刷新并获取当前品种的真实持久化十档撮合盘口（含涨跌停封单墙与玩家未成交限价单）。</summary>
+        public OrderBook EnsureLiveOrderBook(Book book = null)
+        {
+            book = book ?? ActiveBook();
+            if (book == null)
+                return new OrderBook();
+            int clockKey = _day * 1500 + _minute;
+            if (book.BookClockKey == clockKey && (book.LiveBook.Bids.Count > 0 || book.LiveBook.Asks.Count > 0))
+                return book.LiveBook;
+
+            book.BookClockKey = clockKey;
+            book.LiveBook.Clear();
+            book.LimitUpSealShares = 0;
+            book.LimitDownSealShares = 0;
+
+            var p = book.Engine.Prices;
+            bool hasLimit = p.EffectiveLimitBps > 0 && p.LimitUpPrice.Units > 0;
+            bool atUp = hasLimit && p.Last.Units >= p.LimitUpPrice.Units;
+            bool atDown = hasLimit && p.Last.Units <= p.LimitDownPrice.Units;
+            int lot = Math.Max(1, book.Rules.LotSize);
+
+            if (atUp)
+            {
+                // 涨停封板：买一挂出巨额封单，卖盘枯竭（仅零星散单或无挂单）
+                long baseSeal = Math.Max(lot * 50L, book.FloatShares / 40L);
+                int seal = (int)Math.Min(int.MaxValue / 2, baseSeal / lot * lot);
+                book.LimitUpSealShares = seal;
+                book.LiveBook.SeedLevel(Side.Buy, p.LimitUpPrice, seal);
+                long tick = Math.Max(1, book.Rules.TickUnits);
+                for (int i = 1; i <= 4; i++)
+                {
+                    long pr = p.LimitUpPrice.Units - tick * i;
+                    if (pr >= p.LimitDownPrice.Units)
+                        book.LiveBook.SeedLevel(Side.Buy, Money.FromUnits(pr), Math.Max(lot, seal / (i * 5)));
+                }
+            }
+            else if (atDown)
+            {
+                // 核按钮跌停封死：卖一压出巨额跌停封单，买盘枯竭
+                long baseSeal = Math.Max(lot * 50L, book.FloatShares / 40L);
+                int seal = (int)Math.Min(int.MaxValue / 2, baseSeal / lot * lot);
+                book.LimitDownSealShares = seal;
+                book.LiveBook.SeedLevel(Side.Sell, p.LimitDownPrice, seal);
+                long tick = Math.Max(1, book.Rules.TickUnits);
+                for (int i = 1; i <= 4; i++)
+                {
+                    long pr = p.LimitDownPrice.Units + tick * i;
+                    if (pr <= p.LimitUpPrice.Units)
+                        book.LiveBook.SeedLevel(Side.Sell, Money.FromUnits(pr), Math.Max(lot, seal / (i * 5)));
+                }
+            }
+            else
+            {
+                int prevAsk = 0, prevBid = 0;
+                for (int level = 1; level <= 5; level++)
+                {
+                    DepthBand? ask = EstimateBandFor(book, Side.Buy, level);
+                    if (ask.HasValue)
+                    {
+                        int delta = Math.Max(lot, ask.Value.Shares - prevAsk);
+                        prevAsk = ask.Value.Shares;
+                        book.LiveBook.SeedLevel(Side.Sell, ask.Value.Price, delta);
+                    }
+                    DepthBand? bid = EstimateBandFor(book, Side.Sell, level);
+                    if (bid.HasValue)
+                    {
+                        int delta = Math.Max(lot, bid.Value.Shares - prevBid);
+                        prevBid = bid.Value.Shares;
+                        book.LiveBook.SeedLevel(Side.Buy, bid.Value.Price, delta);
+                    }
+                }
+            }
+
+            // 将玩家该品种所有未成交限价单真实挂入撮合簿
+            for (int i = 0; i < _orders.OpenOrders.Count; i++)
+            {
+                Order o = _orders.OpenOrders[i];
+                if (o.Status != OrderStatus.Open || o.Type != OrderType.Limit)
+                    continue;
+                string ticker = string.IsNullOrEmpty(o.Ticker) ? ActiveTicker : o.Ticker;
+                if (ticker == book.Ticker)
+                    book.LiveBook.SeedLevel(o.Side, o.LimitPrice, o.Quantity);
+            }
+            return book.LiveBook;
+        }
+
+        DepthBand? EstimateBandFor(Book book, Side side, int level)
+        {
+            int depth = book.Rules.SlippageLotsPerExtraTick;
+            if (book.Drivers != null && depth > 0)
+                return new ExecutionLadder(book, side, Clock).Band(level);
+            if (depth <= 0 && level > 1) return null;
+            long batch = (long)Math.Max(1, depth) * Math.Max(1, book.Rules.LotSize);
+            if (batch > int.MaxValue / level) return null;
+            var p = book.Engine.Prices;
+            Money Price(int n) => OrderExecutor.MarketFillPrice(p.Last, side, (int)(batch * n),
+                book.Rules, p.LimitUpPrice, p.LimitDownPrice);
+            Money price = Price(level);
+            if (level > 1 && price.Units == Price(level - 1).Units) return null;
+            bool capped = depth <= 0 || price.Units == (side == Side.Buy ? p.LimitUpPrice : p.LimitDownPrice).Units;
+            return new DepthBand(price, (int)batch * level, capped);
+        }
+
+        public OrderBook SnapshotOrderBook() => EnsureLiveOrderBook(ActiveBook());
     }
 
     public static class ChartIntervals

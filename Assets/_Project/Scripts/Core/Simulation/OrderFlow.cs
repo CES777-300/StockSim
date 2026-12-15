@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace StockSim.Core
@@ -24,6 +25,8 @@ namespace StockSim.Core
                 return CommandResult.Fail("当前不在交易时段");
             if (sim.Imprisoned)
                 return CommandResult.Fail("已经入狱，不能交易");
+            if (sim.Career != null && sim.Career.IsExchangeBanned(sim.Rules.Id))
+                return CommandResult.Fail("东方交易所仍在禁入期内，请转战其他市场");
             if (sim.IsHalted)
                 return CommandResult.Fail("熔断，这个市场今天暂停交易");
             string blocked;
@@ -34,17 +37,29 @@ namespace StockSim.Core
 
             Money last = sim.Market.Prices.Last;
             Money limit = Money.FromUnits(limitPriceUnits);
-            if (type == OrderType.Limit)
+            bool conditional = type == OrderType.StopLoss || type == OrderType.TakeProfit;
+            if (type == OrderType.Limit || conditional)
             {
-                if (limitPriceUnits % sim.Rules.TickUnits != 0)
+                if (limitPriceUnits <= 0 || limitPriceUnits % sim.Rules.TickUnits != 0)
                     return CommandResult.Fail("价格必须对齐最小变动");
                 if (limit.Units > sim.Market.Prices.LimitUpPrice.Units || limit.Units < sim.Market.Prices.LimitDownPrice.Units)
                     return CommandResult.Fail("价格超出涨跌停");
             }
 
+            if (conditional)
+                return PlaceConditional(sim, side, type, quantity, limit);
+
             bool chaseLimitUp = type == OrderType.Market || limit.Units >= sim.Market.Prices.LimitUpPrice.Units;
             if (side == Side.Buy && chaseLimitUp && AtLimitUp(sim))
                 return QueueAtLimitUp(sim, quantity);
+
+            bool panicLimitDown = type == OrderType.Market || limit.Units <= sim.Market.Prices.LimitDownPrice.Units;
+            if (side == Side.Sell && panicLimitDown && AtLimitDown(sim) && sim.Account.Position.Quantity > 0)
+            {
+                if (quantity > sim.Account.Position.AvailableToSell)
+                    return CommandResult.Fail("可卖数量不足。当天买入的股票下一个交易日才能卖");
+                return QueueAtLimitDown(sim, quantity);
+            }
 
             if (side == Side.Sell && quantity > sim.Account.Position.AvailableToSell)
             {
@@ -52,32 +67,79 @@ namespace StockSim.Core
                     return CommandResult.Fail("可卖数量不足。当天买入的股票下一个交易日才能卖");
             }
 
-            bool marketable = type == OrderType.Market || OrderExecutor.IsMarketable(side, limit, last);
-            if (marketable)
-            {
-                Money fillPrice = type == OrderType.Market
-                    ? OrderExecutor.MarketFillPrice(last, side, quantity, sim.Rules, sim.Market.Prices.LimitUpPrice, sim.Market.Prices.LimitDownPrice)
-                    : last;
+            Money fillPrice = type == OrderType.Market
+                ? sim.QuoteFill(side, quantity)
+                : sim.LimitMatchPrice(side, quantity, last);
+            if (type == OrderType.Market || OrderExecutor.IsMarketable(side, limit, fillPrice))
                 return FillNow(sim, side, quantity, fillPrice);
-            }
 
             if (side == Side.Buy)
             {
                 Money notional = limit * quantity;
                 Money fee = sim.TradeFee(notional, Side.Buy);
-                Money reserve = notional + fee;
-                if (sim.Account.Spendable.Units < reserve.Units)
-                    return CommandResult.Fail("现金不足");
+                int leverage = sim.EffectiveLeverage(sim.Rules);
+                Money reserve = (leverage > 1 && sim.Account.Position.Quantity >= 0)
+                    ? Money.FromUnits(notional.Units / leverage) + fee
+                    : notional + fee;
+                if (sim.TradableSpendable.Units < reserve.Units)
+                    return CommandResult.Fail("可用现金不足");
                 sim.Account.ReservedCash += reserve;
                 Order order = NewOrder(sim, side, type, quantity, limit);
                 order.ReservedCash = reserve;
                 _openOrders.Add(order);
+                sim.EnsureLiveOrderBook().SeedLevel(side, limit, quantity);
                 return CommandResult.Success("限价买入已委托");
             }
 
-            sim.Account.Position.ReservedSell += quantity;
+            if (sim.Account.Position.Quantity > 0)
+                sim.Account.Position.ReservedSell += quantity;
             _openOrders.Add(NewOrder(sim, side, type, quantity, limit));
+            sim.EnsureLiveOrderBook().SeedLevel(side, limit, quantity);
             return CommandResult.Success("限价卖出已委托");
+        }
+
+        CommandResult PlaceConditional(GameSimulation sim, Side side, OrderType type, int quantity, Money trigger)
+        {
+            if (side == Side.Sell)
+            {
+                if (sim.Account.Position.Quantity > 0)
+                {
+                    if (quantity > sim.Account.Position.AvailableToSell)
+                        return CommandResult.Fail("可卖数量不足，无法挂出条件卖单");
+                    sim.Account.Position.ReservedSell += quantity;
+                }
+                else if (!sim.Rules.AllowShort)
+                {
+                    return CommandResult.Fail("当前无持仓且该市场不支持做空");
+                }
+            }
+            else
+            {
+                if (sim.Account.Position.Quantity < 0)
+                {
+                    int shortSize = -sim.Account.Position.Quantity;
+                    if (quantity > shortSize)
+                        return CommandResult.Fail("平空条件单数量不能超过当前空仓");
+                }
+                else
+                {
+                    Money notional = trigger * quantity;
+                    Money fee = sim.TradeFee(notional, Side.Buy);
+                    int leverage = sim.EffectiveLeverage(sim.Rules);
+                    Money reserve = leverage > 1 ? Money.FromUnits(notional.Units / leverage) + fee : notional + fee;
+                    if (sim.TradableSpendable.Units < reserve.Units)
+                        return CommandResult.Fail("可用现金不足，无法预留条件买单资金");
+                    sim.Account.ReservedCash += reserve;
+                    Order buyCond = NewOrder(sim, side, type, quantity, trigger);
+                    buyCond.ReservedCash = reserve;
+                    _openOrders.Add(buyCond);
+                    return CommandResult.Success((type == OrderType.StopLoss ? "止损买单" : "止盈买单") + "已挂出 @ " + trigger.ToYuanString());
+                }
+            }
+            Order order = NewOrder(sim, side, type, quantity, trigger);
+            _openOrders.Add(order);
+            string label = (type == OrderType.StopLoss ? "止损" : "止盈") + (side == Side.Buy ? "平空单" : "卖单");
+            return CommandResult.Success(label + "已挂出 @ " + trigger.ToYuanString());
         }
 
         public CommandResult Cancel(GameSimulation sim, int orderId)
@@ -87,7 +149,12 @@ namespace StockSim.Core
                 Order order = _openOrders[i];
                 if (order.Id != orderId || order.Status != OrderStatus.Open)
                     continue;
-                Release(sim, order);
+                sim.RunInBookContext(order.Ticker, () =>
+                {
+                    Release(sim, order);
+                    if (order.Type == OrderType.Limit)
+                        sim.EnsureLiveOrderBook().Remove(order.Side, order.LimitPrice, order.Quantity);
+                });
                 order.Status = OrderStatus.Cancelled;
                 _openOrders.RemoveAt(i);
                 return CommandResult.Success("已撤单");
@@ -95,57 +162,141 @@ namespace StockSim.Core
             return CommandResult.Fail("找不到可撤的委托");
         }
 
-        public void MatchResting(GameSimulation sim, Candle candle)
+        public void MatchResting(GameSimulation sim, Candle activeCandle)
         {
-            Money close = candle.Close;
-            int lot = sim.Rules.LotSize < 1 ? 1 : sim.Rules.LotSize;
-            int room = (int)(candle.Volume / 80L);
-            if (room < 0)
-                room = 0;
-            room = room / lot * lot;
+            var rooms = new Dictionary<string, int>();
             for (int i = _openOrders.Count - 1; i >= 0; i--)
             {
                 Order order = _openOrders[i];
                 if (order.Status != OrderStatus.Open)
                     continue;
-                if (order.LimitQueue)
+                string ticker = string.IsNullOrEmpty(order.Ticker) ? sim.ActiveTicker : order.Ticker;
+                Book book = sim.FindBook(ticker);
+                if (book == null)
+                    continue;
+                Candle candle = ticker == sim.ActiveTicker
+                    ? activeCandle
+                    : (book.Engine.Today.Count > 0 ? book.Engine.Today[book.Engine.Today.Count - 1] : activeCandle);
+
+                sim.RunInBookContext(ticker, () =>
                 {
-                    if (close.Units < sim.Market.Prices.LimitUpPrice.Units)
+                    if (sim.IsHalted)
                     {
                         Release(sim, order);
                         order.Status = OrderStatus.Cancelled;
                         _openOrders.RemoveAt(i);
-                        continue;
+                        return;
                     }
-                    if (room < order.Quantity)
-                        continue;
-                    room -= order.Quantity;
-                    Release(sim, order);
-                    CommandResult queued = FillNow(sim, order.Side, order.Quantity, sim.Market.Prices.LimitUpPrice);
-                    if (!queued.Ok)
+                    int lot = sim.Rules.LotSize < 1 ? 1 : sim.Rules.LotSize;
+                    if (!rooms.TryGetValue(ticker, out int room))
                     {
-                        sim.Account.ReservedCash += order.ReservedCash;
-                        continue;
+                        room = (int)(candle.Volume / 80L);
+                        if (room < 0) room = 0;
+                        room = room / lot * lot;
+                        rooms[ticker] = room;
                     }
+
+                    if (order.LimitQueue)
+                    {
+                        bool sellQueue = order.Side == Side.Sell;
+                        if (!sellQueue && candle.Close.Units < sim.Market.Prices.LimitUpPrice.Units)
+                        {
+                            Release(sim, order);
+                            order.Status = OrderStatus.Cancelled;
+                            _openOrders.RemoveAt(i);
+                            return;
+                        }
+                        if (sellQueue && candle.Close.Units > sim.Market.Prices.LimitDownPrice.Units)
+                        {
+                            // 撬板开板，立刻按当前可成交价卖出逃生！
+                            Release(sim, order);
+                            CommandResult escaped = FillNow(sim, Side.Sell, order.Quantity, sim.QuoteFill(Side.Sell, order.Quantity));
+                            if (!escaped.Ok)
+                            {
+                                RestoreReservation(sim, order);
+                                return;
+                            }
+                            order.Status = OrderStatus.Filled;
+                            _openOrders.RemoveAt(i);
+                            return;
+                        }
+                        if (room < order.Quantity)
+                            return;
+                        rooms[ticker] = room - order.Quantity;
+                        Release(sim, order);
+                        Money sealPrice = sellQueue ? sim.Market.Prices.LimitDownPrice : sim.Market.Prices.LimitUpPrice;
+                        CommandResult queued = FillNow(sim, order.Side, order.Quantity, sealPrice);
+                        if (!queued.Ok)
+                        {
+                            RestoreReservation(sim, order);
+                            return;
+                        }
+                        order.Status = OrderStatus.Filled;
+                        _openOrders.RemoveAt(i);
+                        return;
+                    }
+
+                    if (order.Type == OrderType.StopLoss || order.Type == OrderType.TakeProfit)
+                    {
+                        bool triggered;
+                        if (order.Type == OrderType.StopLoss)
+                            triggered = order.Side == Side.Sell
+                                ? candle.Low.Units <= order.LimitPrice.Units
+                                : candle.High.Units >= order.LimitPrice.Units;
+                        else
+                            triggered = order.Side == Side.Sell
+                                ? candle.High.Units >= order.LimitPrice.Units
+                                : candle.Low.Units <= order.LimitPrice.Units;
+                        if (!triggered)
+                            return;
+                        Release(sim, order);
+                        Money execPrice = sim.QuoteFill(order.Side, order.Quantity);
+                        CommandResult condResult = FillNow(sim, order.Side, order.Quantity, execPrice);
+                        if (!condResult.Ok)
+                        {
+                            RestoreReservation(sim, order);
+                            return;
+                        }
+                        order.Status = OrderStatus.Filled;
+                        _openOrders.RemoveAt(i);
+                        return;
+                    }
+
+                    // 限价单按分钟内的极值（最低价/最高价）判定触达，不再只盯收盘价漏单。
+                    Money touch = order.Side == Side.Buy ? candle.Low : candle.High;
+                    bool wickedThrough = OrderExecutor.LimitCrossed(order.Side, touch, order.LimitPrice);
+                    Money executable = sim.LimitMatchPrice(order.Side, order.Quantity, candle.Close);
+                    bool closedThrough = OrderExecutor.LimitCrossed(order.Side, executable, order.LimitPrice);
+                    if (!wickedThrough && !closedThrough)
+                        return;
+
+                    Money fillAt = closedThrough ? executable : order.LimitPrice;
+                    Release(sim, order);
+                    CommandResult result = FillNow(sim, order.Side, order.Quantity, fillAt);
+                    if (!result.Ok)
+                    {
+                        RestoreReservation(sim, order);
+                        return;
+                    }
+
                     order.Status = OrderStatus.Filled;
                     _openOrders.RemoveAt(i);
-                    continue;
-                }
-                if (!OrderExecutor.LimitCrossed(order.Side, close, order.LimitPrice))
-                    continue;
+                });
+            }
+        }
 
-                Release(sim, order);
-                CommandResult result = FillNow(sim, order.Side, order.Quantity, close);
-                if (!result.Ok)
-                {
-                    if (order.Side == Side.Buy)
-                        sim.Account.ReservedCash += order.ReservedCash;
-                    else
-                        sim.Account.Position.ReservedSell += order.Quantity;
+        public void CancelExchange(GameSimulation sim, string exchangeId)
+        {
+            for (int i = _openOrders.Count - 1; i >= 0; i--)
+            {
+                Order order = _openOrders[i];
+                if (order.Status != OrderStatus.Open)
                     continue;
-                }
-
-                order.Status = OrderStatus.Filled;
+                Book book = sim.FindBook(order.Ticker);
+                if (book == null || book.Rules.Id != exchangeId)
+                    continue;
+                sim.RunInBookContext(order.Ticker, () => Release(sim, order));
+                order.Status = OrderStatus.Cancelled;
                 _openOrders.RemoveAt(i);
             }
         }
@@ -157,7 +308,7 @@ namespace StockSim.Core
                 Order order = _openOrders[i];
                 if (order.Status != OrderStatus.Open)
                     continue;
-                Release(sim, order);
+                sim.RunInBookContext(order.Ticker, () => Release(sim, order));
                 order.Status = OrderStatus.Cancelled;
             }
             _openOrders.Clear();
@@ -176,6 +327,11 @@ namespace StockSim.Core
             if (bps <= 0)
                 return;
             int signed = side == Side.Buy ? (int)bps : -(int)bps;
+            if (book.Drivers != null)
+            {
+                book.Drivers.OnFill(signed);
+                return;
+            }
             long tick = book.Rules.TickUnits < 1 ? 1 : book.Rules.TickUnits;
             long before = book.Engine.Prices.Last.Units;
             book.Engine.Prices.ApplyFairDelta(signed);
@@ -185,6 +341,8 @@ namespace StockSim.Core
 
         CommandResult FillNow(GameSimulation sim, Side side, int quantity, Money price)
         {
+            int previousQuantity = sim.Account.Position.Quantity;
+            long previousCost = sim.Account.Position.CostUnits;
             Money notional = price * quantity;
             Money fee = sim.TradeFee(notional, side);
             if (side == Side.Buy && sim.Account.Position.Quantity < 0)
@@ -195,13 +353,13 @@ namespace StockSim.Core
             }
             else if (side == Side.Buy)
             {
-                int leverage = sim.Rules.Leverage < 1 ? 1 : sim.Rules.Leverage;
+                int leverage = sim.EffectiveLeverage(sim.Rules);
                 Money total = leverage > 1
                     ? Money.FromUnits(notional.Units / leverage) + fee
                     : notional + fee;
-                if (sim.Account.Spendable.Units < total.Units)
+                if (sim.TradableSpendable.Units < total.Units)
                 {
-                    Money gap = total - sim.Account.Spendable;
+                    Money gap = total - sim.TradableSpendable;
                     if (!sim.Banking.TryBorrow(gap, sim.Equity()))
                         return CommandResult.Fail("现金不足");
                     sim.Account.Cash -= total - gap;
@@ -228,8 +386,8 @@ namespace StockSim.Core
             {
                 if (quantity > sim.Account.Position.AvailableToSell)
                     return CommandResult.Fail("可卖数量不足。当天买入的股票下一个交易日才能卖");
-                int leverage = sim.Rules.Leverage < 1 ? 1 : sim.Rules.Leverage;
-                if (leverage > 1)
+                bool leveragedLong = sim.Account.Position.MarginUnits > 0;
+                if (leveragedLong)
                 {
                     CommandResult closed = CloseLeveragedLong(sim, quantity, price, notional, fee);
                     if (!closed.Ok)
@@ -257,6 +415,9 @@ namespace StockSim.Core
                 }
             }
 
+            // 真实消耗当前持久化撮合盘口上的对手挂单深度
+            sim.EnsureLiveOrderBook().MatchMarket(side, quantity);
+
             _todayFills.Add(new Fill
             {
                 Ticker = sim.ActiveTicker,
@@ -269,6 +430,7 @@ namespace StockSim.Core
                 Fee = fee
             });
             sim.LogTrade(_todayFills[_todayFills.Count - 1]);
+            sim.RecordClosedPnl(_todayFills[_todayFills.Count - 1], previousQuantity, previousCost);
             sim.ObserveFill(side, quantity, price);
             string verb = side == Side.Buy ? "买入" : "卖出";
             return CommandResult.Success(verb + "成交 " + quantity + " 股 @ " + price.ToYuanString());
@@ -284,17 +446,23 @@ namespace StockSim.Core
             {
                 if (!sim.Regulation.CanOpenShort)
                     return CommandResult.Fail("监管限制开新空");
-                int allowed = sim.Regulation.ApplyShortQuota(quantity);
-                if (allowed < quantity)
-                    return CommandResult.Fail("监管把做空额度砍半了");
+                Book activeBook = sim.FindBook(sim.ActiveTicker);
+                int baseCap = activeBook != null && activeBook.FloatShares > 0
+                    ? (int)Math.Min(int.MaxValue, Math.Max(sim.Rules.LotSize * 10L, activeBook.FloatShares * 5L / 100L))
+                    : sim.Rules.LotSize * 1000;
+                int allowedCap = sim.Regulation.ApplyShortQuota(baseCap);
+                int currentShort = sim.Account.Position.Quantity < 0 ? -sim.Account.Position.Quantity : 0;
+                if (currentShort + quantity > allowedCap)
+                    return CommandResult.Fail("监管将融券额度收紧至 " + allowedCap + " 股");
             }
-            int leverage = sim.Rules.Leverage < 1 ? 1 : sim.Rules.Leverage;
+            int leverage = sim.EffectiveLeverage(sim.Rules);
             long marginUnits = notional.Units / leverage;
             Money need = Money.FromUnits(marginUnits) + fee;
-            if (sim.Account.Spendable.Units < need.Units)
+            if (sim.TradableSpendable.Units < need.Units)
                 return CommandResult.Fail("保证金不足");
+            // 卖空所得现金必须全额锁定作交割担保，叠加初始保证金，避免无限套娃做空。
             sim.Account.Cash += notional - fee;
-            sim.Account.ReservedCash += Money.FromUnits(marginUnits);
+            sim.Account.ReservedCash += notional + Money.FromUnits(marginUnits);
             sim.Account.Position.MarginUnits += marginUnits;
             sim.Account.Position.Quantity -= quantity;
             sim.Account.Position.CostUnits += notional.Units;
@@ -310,7 +478,9 @@ namespace StockSim.Core
             long marginPart = size == 0 ? 0 : sim.Account.Position.MarginUnits * quantity / size;
             long costPart = size == 0 ? 0 : sim.Account.Position.CostUnits * quantity / size;
             sim.Account.Cash -= notional + fee;
-            sim.Account.ReservedCash -= Money.FromUnits(marginPart);
+            sim.Account.ReservedCash -= Money.FromUnits(costPart + marginPart);
+            if (sim.Account.ReservedCash.Units < 0)
+                sim.Account.ReservedCash = Money.Zero;
             sim.Account.Position.MarginUnits -= marginPart;
             sim.Account.Position.CostUnits -= costPart;
             sim.Account.Position.Quantity += quantity;
@@ -346,6 +516,7 @@ namespace StockSim.Core
             return new Order
             {
                 Id = _nextOrderId++,
+                Ticker = sim.ActiveTicker,
                 Side = side,
                 Type = type,
                 Quantity = quantity,
@@ -363,28 +534,61 @@ namespace StockSim.Core
                 && sim.Market.Prices.Last.Units >= sim.Market.Prices.LimitUpPrice.Units;
         }
 
+        static bool AtLimitDown(GameSimulation sim)
+        {
+            return sim.Market.Prices.EffectiveLimitBps > 0
+                && sim.Market.Prices.LimitDownPrice.Units > 0
+                && sim.Market.Prices.Last.Units <= sim.Market.Prices.LimitDownPrice.Units;
+        }
+
         CommandResult QueueAtLimitUp(GameSimulation sim, int quantity)
         {
             Money limit = sim.Market.Prices.LimitUpPrice;
             Money notional = limit * quantity;
             Money fee = sim.TradeFee(notional, Side.Buy);
             Money reserve = notional + fee;
-            if (sim.Account.Spendable.Units < reserve.Units)
-                return CommandResult.Fail("现金不足");
+            if (sim.TradableSpendable.Units < reserve.Units)
+                return CommandResult.Fail("可用现金不足");
             sim.Account.ReservedCash += reserve;
             Order order = NewOrder(sim, Side.Buy, OrderType.Limit, quantity, limit);
             order.ReservedCash = reserve;
             order.LimitQueue = true;
             _openOrders.Add(order);
-            return CommandResult.Success("涨停排队");
+            sim.EnsureLiveOrderBook().SeedLevel(Side.Buy, limit, quantity);
+            return CommandResult.Success("涨停封板排队中（等待卖盘释放）");
+        }
+
+        CommandResult QueueAtLimitDown(GameSimulation sim, int quantity)
+        {
+            Money limit = sim.Market.Prices.LimitDownPrice;
+            sim.Account.Position.ReservedSell += quantity;
+            Order order = NewOrder(sim, Side.Sell, OrderType.Limit, quantity, limit);
+            order.LimitQueue = true;
+            _openOrders.Add(order);
+            sim.EnsureLiveOrderBook().SeedLevel(Side.Sell, limit, quantity);
+            return CommandResult.Success("跌停核按钮封死！卖单已排队，等待撬板或承接盘");
         }
 
         static void Release(GameSimulation sim, Order order)
         {
-            if (order.Side == Side.Buy)
+            if (order.ReservedCash.Units > 0)
+            {
                 sim.Account.ReservedCash -= order.ReservedCash;
-            else if (order.Status == OrderStatus.Open)
+                if (sim.Account.ReservedCash.Units < 0)
+                    sim.Account.ReservedCash = Money.Zero;
+            }
+            else if (order.Side == Side.Sell && order.Status == OrderStatus.Open && sim.Account.Position.ReservedSell >= order.Quantity)
+            {
                 sim.Account.Position.ReservedSell -= order.Quantity;
+            }
+        }
+
+        static void RestoreReservation(GameSimulation sim, Order order)
+        {
+            if (order.ReservedCash.Units > 0)
+                sim.Account.ReservedCash += order.ReservedCash;
+            else if (order.Side == Side.Sell && sim.Account.Position.Quantity > 0)
+                sim.Account.Position.ReservedSell += order.Quantity;
         }
     }
 }

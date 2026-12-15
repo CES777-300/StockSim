@@ -72,7 +72,16 @@ namespace StockSim.Core
                 case "export-up": return name + "新签境外服务合约，海外分支机构将首次为该客户提供全年服务。";
                 case "sector-export-block": return name + "境外业务审批周期延长，原定本月生效的部分合同已顺延。";
                 case "patent": case "sector-breakthrough": return name + "推出新一代服务系统，首批企业客户签约采用新版收费方案。";
-                default: return body;
+                default:
+                    if (string.IsNullOrEmpty(body)) return body;
+                    return body
+                        .Replace("产能", "服务承载力")
+                        .Replace("出厂价", price)
+                        .Replace("生产线", "核心业务线")
+                        .Replace("车间", "运营中心")
+                        .Replace("厂区", "直营网点")
+                        .Replace("原材料", "基础运营成本")
+                        .Replace("大额订单", "大型机构合约");
             }
         }
     }

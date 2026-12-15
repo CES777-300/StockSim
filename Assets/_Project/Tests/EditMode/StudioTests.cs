@@ -72,7 +72,9 @@ namespace StockSim.Tests
             Assert.IsFalse(sim.FileVerdict(true).Ok);
             Assert.IsTrue(sim.PlaceOrder(Side.Buy, OrderType.Market, 2, 0).Ok);
             sim.Tick();
-            Assert.IsTrue(sim.SwitchStock("SC02").Ok);
+            // The 2017 custody documents concern the payment provider.
+            Assert.AreEqual("SC03", sim.Clues[0].Ticker);
+            Assert.IsTrue(sim.SwitchStock(sim.Clues[0].Ticker).Ok);
             Assert.IsTrue(sim.PlaceOrder(Side.Buy, OrderType.Market, 10, 0).Ok);
             sim.Tick();
             Assert.IsTrue(sim.AdvanceToNextOpen());
@@ -80,7 +82,7 @@ namespace StockSim.Tests
             Assert.AreEqual("2017", back.Chapter.Id);
             Assert.AreEqual(false, back.Verdict);
             Assert.AreEqual(sim.VerdictAt, back.VerdictAt);
-            CollectionAssert.AreEqual(new[]{"SC01", "SC02"}, back.Trades.Select(f => f.Ticker));
+            CollectionAssert.AreEqual(new[]{"SC01", "SC03"}, back.Trades.Select(f => f.Ticker));
             CollectionAssert.AreEqual(sim.Trades.Select(f => f.Context), back.Trades.Select(f => f.Context));
             Assert.IsTrue(back.Trades.All(t => !string.IsNullOrEmpty(t.Context)));
             Assert.IsTrue(back.Trades.All(t => t.DayClose.HasValue));
@@ -140,7 +142,8 @@ namespace StockSim.Tests
                 var sim = GameSimulation.Start(config);
                 for (int i = 0; i < 3; i++) sim.AdvanceToNextOpen();
                 Assert.AreEqual(3, sim.Clues.Count);
-                bool confirmed = sim.Clues[2].Headline.Contains("授权书");
+                // 15,000 billed less unredeemable notes must cover 12,000 debt interest.
+                bool confirmed = sim.Clues[2].Headline.Contains("2000 元");
                 Assert.IsTrue(sim.FileVerdict(confirmed).Ok);
                 sim.AdvanceToNextOpen();
                 sim.RunToReview();
@@ -160,7 +163,7 @@ namespace StockSim.Tests
             Assert.IsTrue(sim.FinishShift("night_desk", 100).Ok);
             Assert.IsFalse(sim.FinishShift("night_desk", 100).Ok);
             Assert.IsTrue(sim.AdvanceToNextOpen());
-            Assert.AreEqual(Money.FromYuan(540), sim.Comeback.Earned);
+            Assert.AreEqual(Money.FromYuan(1020), sim.Comeback.Earned);
             sim = Reload(sim);
             Assert.AreEqual(80, sim.Comeback.Satisfaction);
             for (int i = 0; i < 2; i++)

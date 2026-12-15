@@ -25,6 +25,22 @@ namespace StockSim.Core
         Failed
     }
 
+    public enum DeliveryMission { Classic, Detour, Relay }
+
+    // A temporary work site occupies half of a horizontal street. The other side stays open.
+    public readonly struct DeliveryWork
+    {
+        public readonly float X, StreetY;
+        public readonly int Side;
+        public const float HalfLength = 32f;
+        public DeliveryWork(float x, float streetY, int side) { X = x; StreetY = streetY; Side = side; }
+        public bool Slows(DeliveryPoint point)
+        {
+            float y = (point.Y - StreetY) * Side;
+            return Math.Abs(point.X - X) < HalfLength + 4 && y > -4 && y < 36;
+        }
+    }
+
     /// <summary>一张外卖单。Waiting 在取餐点等骑手，Carrying 在送餐路上。</summary>
     public sealed class DeliveryOrder
     {
@@ -39,6 +55,8 @@ namespace StockSim.Core
         public float Elapsed;
         public DeliveryOrderStatus Status;
         public long FeeUnits;
+        public bool Stamped { get; internal set; }
+        public bool CrossedWork { get; internal set; }
 
         /// <summary>剩余时间（秒），不会小于 0。</summary>
         public float Remaining
@@ -124,6 +142,7 @@ namespace StockSim.Core
         public int BestCombo;
         public long IncomeUnits;
         public int Score;
+        public int ChallengePoints;
         public string Grade;
         public string Summary;
     }
@@ -244,9 +263,29 @@ namespace StockSim.Core
         bool _wasTouchingBlock;
         double _accumulator;
 
-        public DeliveryGame(ulong seed)
+        public DeliveryMission Mission { get; }
+        public int CleanStreak { get; private set; }
+        public int BestClean { get; private set; }
+        public int Crossings { get; private set; }
+        public int DetourDeliveries { get; private set; }
+        public int RelayDeliveries { get; private set; }
+        public int Progress => Mission == DeliveryMission.Relay ? RelayDeliveries :
+            Mission == DeliveryMission.Detour ? DetourDeliveries : BestClean;
+        public int Goal => Mission == DeliveryMission.Detour ? 4 : 3;
+        public int ChallengeBonus => Progress >= Goal ? (Mission == DeliveryMission.Classic ? 3 : 8) : 0;
+        public DeliveryPoint Station { get; private set; }
+        public bool InWorkZone { get; private set; }
+        public IReadOnlyList<DeliveryWork> Works => _works;
+        public int WorkSeconds => 20 - (_ticks / 60) % 20;
+        readonly List<DeliveryWork> _works = new List<DeliveryWork>();
+        PcgRandom _streetRandom;
+
+        public DeliveryGame(ulong seed, DeliveryMission mission = DeliveryMission.Classic)
         {
+            Mission = mission;
             BuildCity(seed);
+            _streetRandom = new PcgRandom(seed ^ 0xCB16267A0B28D51FUL);
+            if (mission == DeliveryMission.Detour) MoveWorks();
             BuildCars(seed);
             _orderRandom = new PcgRandom(seed ^ 0x6A09E667F3BCC909UL);
 
@@ -258,6 +297,7 @@ namespace StockSim.Core
             _rider.Stamina = 1f;
             _rider.Stun = 0f;
             _rider.Boost = 0f;
+            if (mission == DeliveryMission.Relay) MoveStation();
 
             for (int i = 0; i < MaxActiveOrders; i++)
                 _active.Add(SpawnOrder());
@@ -423,6 +463,12 @@ namespace StockSim.Core
                 TryInteract();
             }
 
+            int hits = Collisions, expired = _failedCount;
+            if (Mission == DeliveryMission.Detour)
+            {
+                if (_ticks > 0 && _ticks % (60 * 20) == 0) MoveWorks();
+                CheckWorkZone();
+            }
             UpdateCars();
             UpdateRider(input);
 
@@ -437,11 +483,69 @@ namespace StockSim.Core
             _wasTouchingBlock = touchingBlock;
 
             ResolveRiderCars();
+            if (Mission == DeliveryMission.Relay) CheckStation();
             UpdateOrders();
+            if (hits != Collisions || expired != _failedCount) CleanStreak = 0;
 
             _ticks++;
             if (_ticks >= ShiftTicks)
                 Finish();
+        }
+
+        void MoveWorks()
+        {
+            _works.Clear();
+            foreach (float y in _horizontalRoads)
+            {
+                int left = _streetRandom.Range(0, _verticalRoads.Length - 1);
+                float x = (_verticalRoads[left] + _verticalRoads[left+1]) * 0.5f;
+                _works.Add(new DeliveryWork(x, y, _streetRandom.Range(0,2) == 0 ? -1 : 1));
+            }
+        }
+
+        void CheckWorkZone()
+        {
+            bool inside = false;
+            foreach (var zone in _works)
+                if (zone.Slows(_rider.Position)) { inside = true; break; }
+            if (inside)
+            {
+                foreach (var order in _active)
+                    if (order.Status == DeliveryOrderStatus.Carrying) order.CrossedWork = true;
+                if (!InWorkZone)
+                {
+                    Crossings++;
+                    _toast = "驶入施工区    /    车辆减速，沿箭头绕行";
+                }
+            }
+            InWorkZone = inside;
+        }
+
+        void MoveStation()
+        {
+            int col = _streetRandom.Range(0,_verticalRoads.Length);
+            int row = _streetRandom.Range(0,_horizontalRoads.Length);
+            if (Math.Abs(_verticalRoads[col] - _rider.Position.X) < 80f)
+                col = (col + 1) % _verticalRoads.Length;
+            Station = new DeliveryPoint(_verticalRoads[col], _horizontalRoads[row]);
+        }
+
+        void CheckStation()
+        {
+            if (DistanceSquared(_rider.Position,Station) > 32*32) return;
+            bool found = false;
+            foreach (var order in _active)
+            {
+                if (order.Status != DeliveryOrderStatus.Carrying || order.Stamped) continue;
+                order.Stamped = true;
+                found = true;
+            }
+            if (!found) return;
+            _rider.Stamina = 1;
+            _boostLocked = false;
+            _protectedThrough = _ticks + 90;
+            _toast = "驿站盖章    /    体力已补满，送达后计入接力";
+            MoveStation();
         }
 
         // ===== 城市 =====
@@ -686,6 +790,9 @@ namespace StockSim.Core
             _active.Remove(order);
 
             _delivered++;
+            BestClean = Math.Max(BestClean, ++CleanStreak);
+            if (Mission == DeliveryMission.Relay && order.Stamped) RelayDeliveries++;
+            if (Mission == DeliveryMission.Detour && !order.CrossedWork) DetourDeliveries++;
             _combo++;
             if (_combo > _bestCombo)
                 _bestCombo = _combo;
@@ -732,7 +839,7 @@ namespace StockSim.Core
                 y /= length;
             }
 
-            bool boosting = input.Boost && !input.Brake && hasInput && !_boostLocked;
+            bool boosting = input.Boost && !input.Brake && hasInput && !_boostLocked && !InWorkZone;
             if (boosting)
             {
                 rider.Stamina -= StaminaDrainPerSecond * dt;
@@ -756,6 +863,11 @@ namespace StockSim.Core
             rider.Boost = MoveToward(rider.Boost, boostTarget, (boosting ? BoostRisePerSecond : BoostFallPerSecond) * dt);
 
             float targetSpeed = hasInput ? (boosting ? BoostSpeed : BaseSpeed) : 0f;
+            if (InWorkZone)
+            {
+                targetSpeed = Math.Min(targetSpeed, 78);
+                rider.Speed = Math.Min(rider.Speed, 78);
+            }
             if (input.Brake) targetSpeed = 0;
             float rate = input.Brake ? Braking * 3f : targetSpeed > rider.Speed ? Acceleration : Braking;
             rider.Speed = MoveToward(rider.Speed, targetSpeed, rate * dt);
@@ -957,7 +1069,8 @@ namespace StockSim.Core
             _rider.Boost = 0f;
             _rider.Stun = 0f;
 
-            int score = ComputeScore();
+            int baseScore = ComputeScore();
+            int score = Math.Min(100, baseScore + ChallengeBonus);
             string grade = GradeFor(score);
             _result = new DeliveryResult
             {
@@ -966,6 +1079,7 @@ namespace StockSim.Core
                 BestCombo = _bestCombo,
                 IncomeUnits = _incomeUnits,
                 Score = score,
+                ChallengePoints = score - baseScore,
                 Grade = grade,
                 Summary = BuildSummary()
             };

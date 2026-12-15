@@ -46,9 +46,11 @@ namespace StockSim.Tests
         }
 
         [Test]
-        public void Depth_UsesExecutionRulesAndDoesNotPlaceOrders()
+        public void LegacyDepth_UsesOriginalExecutionRulesAndDoesNotPlaceOrders()
         {
-            var sim = GameSimulation.Start(Config());
+            var config = Config();
+            config.MarketModel = 0;
+            var sim = GameSimulation.Start(config);
             foreach (Side side in new[] {Side.Buy, Side.Sell})
             {
                 int previous = 0;
@@ -60,6 +62,7 @@ namespace StockSim.Tests
                     var p = sim.Market.Prices;
                     long price = OrderExecutor.MarketFillPrice(p.Last,side,band.Value.Shares,sim.Rules,p.LimitUpPrice,p.LimitDownPrice).Units;
                     Assert.AreEqual(price,band.Value.Price.Units);
+                    Assert.AreEqual(price,sim.QuoteFill(side, band.Value.Shares).Units);
                     previous = band.Value.Shares;
                 }
                 Assert.Greater(previous,0);
@@ -70,6 +73,99 @@ namespace StockSim.Tests
             sim.Rules.SlippageLotsPerExtraTick = 0;
             Assert.IsTrue(sim.EstimateBand(Side.Buy,1).Value.Capped);
             Assert.IsNull(sim.EstimateBand(Side.Buy,2));
+        }
+
+        static GameSimulation NewBook()
+        {
+            var config = Config();
+            config.MarketModel = 2;
+            config.WarmupDays = 0;
+            config.StartingCash = Money.FromYuan(1000000);
+            return GameSimulation.Start(config);
+        }
+
+        [Test]
+        public void DynamicDepth_BothSidesCrossAtDisplayedSizeAndPrice()
+        {
+            foreach (Side side in new[] { Side.Buy, Side.Sell })
+            {
+                var sim = NewBook();
+                int previous = 0;
+                Money last = sim.Market.Prices.Last;
+                for (int level = 1; level <= 5; level++)
+                {
+                    DepthBand band = sim.EstimateBand(side, level).Value;
+                    Assert.Greater(band.Shares, previous);
+                    Assert.AreEqual(0, band.Shares % sim.Rules.LotSize);
+                    Assert.IsTrue(side == Side.Buy ? band.Price > last : band.Price < last);
+                    Assert.AreEqual(band.Price, sim.QuoteFill(side, previous + sim.Rules.LotSize));
+                    Assert.AreEqual(band.Price, sim.QuoteFill(side, band.Shares));
+                    Assert.AreEqual(band.Price, sim.QuoteLimit(side, band.Shares, band.Price));
+                    Assert.AreEqual(band.Price, sim.EstimateBand(side, level).Value.Price);
+                    last = band.Price;
+                    previous = band.Shares;
+                }
+                Assert.IsEmpty(sim.CommandLog);
+                Assert.IsEmpty(sim.TodayFills);
+                Assert.IsEmpty(sim.OpenOrders);
+                var result = sim.PlaceOrder(side, OrderType.Market, previous, 0);
+                Assert.IsTrue(result.Ok, result.Message);
+                Assert.AreEqual(last, sim.TodayFills[0].Price);
+            }
+        }
+
+        [Test]
+        public void DynamicDepth_ReactsToVolumeFloatAndTimeWithoutChangingReplay()
+        {
+            var sim = NewBook();
+            var twin = NewBook();
+            var book = sim.FindBook(sim.ActiveTicker);
+            var oldFloat = book.FloatShares;
+            book.FloatShares = 10000;
+            int small = sim.EstimateBand(Side.Buy, 5).Value.Shares;
+            book.FloatShares = 100000000;
+            int big = sim.EstimateBand(Side.Buy, 5).Value.Shares;
+            Assert.Greater(big, small);
+            book.Engine.Today.Add(new Candle { Volume = 1 });
+            int quiet = sim.EstimateBand(Side.Sell, 5).Value.Shares;
+            book.Engine.Today.Add(new Candle { Volume = 1000000 });
+            Assert.Greater(sim.EstimateBand(Side.Sell, 5).Value.Shares, quiet);
+            book.Engine.Today.Clear();
+            book.FloatShares = oldFloat;
+            var sizes = new HashSet<int>();
+            bool asymmetric = false;
+            for (int i = 0; i < 12; i++)
+            {
+                int ask = sim.EstimateBand(Side.Buy, 1).Value.Shares;
+                sizes.Add(ask);
+                asymmetric |= ask != sim.EstimateBand(Side.Sell, 1).Value.Shares;
+                sim.Tick();
+                twin.Tick();
+                Assert.AreEqual(twin.Market.Prices.Last, sim.Market.Prices.Last);
+            }
+            Assert.IsTrue(asymmetric);
+            Assert.Greater(sizes.Count, 1);
+            sim.Rules.SlippageLotsPerExtraTick = 0;
+            Assert.IsTrue(sim.EstimateBand(Side.Buy, 1).Value.Capped);
+            Assert.IsNull(sim.EstimateBand(Side.Buy, 2));
+            Assert.AreEqual(sim.QuoteFill(Side.Buy, 100), sim.QuoteFill(Side.Buy, 50000));
+        }
+
+        [Test]
+        public void DynamicDepth_LimitMustCoverTheWholeQuantityToExecute()
+        {
+            var sim = NewBook();
+            var first = sim.EstimateBand(Side.Buy, 1).Value;
+            int quantity = first.Shares + sim.Rules.LotSize;
+            Assert.IsTrue(sim.PlaceOrder(Side.Buy, OrderType.Limit, quantity, first.Price.Units).Ok);
+            Assert.AreEqual(1, sim.OpenOrders.Count);
+            Assert.IsEmpty(sim.TodayFills);
+            Assert.IsTrue(sim.CancelOrder(sim.OpenOrders[0].Id).Ok);
+            Assert.AreEqual(Money.Zero, sim.Account.ReservedCash);
+            var next = sim.EstimateBand(Side.Buy, 2).Value;
+            Assert.IsTrue(sim.PlaceOrder(Side.Buy, OrderType.Limit, quantity, next.Price.Units).Ok);
+            Assert.IsEmpty(sim.OpenOrders);
+            Assert.AreEqual(next.Price, sim.TodayFills[0].Price);
         }
 
         [Test]

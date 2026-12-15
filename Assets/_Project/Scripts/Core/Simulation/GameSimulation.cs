@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace StockSim.Core
@@ -30,6 +31,7 @@ namespace StockSim.Core
         int _sellImpactMultiplier = 1;
         Money _goalProfit;
         Money _startingCash;
+        int _userLeverage;
 
         bool _replaying;
         readonly List<RecordedCommand> _commandLog = new List<RecordedCommand>();
@@ -45,6 +47,7 @@ namespace StockSim.Core
         public readonly Company Company;
         public readonly Stock Stock;
         public readonly ulong Seed;
+        public bool CampaignV3 { get; }
 
         public ExchangeRules Rules => _rules;
         public bool IsHalted => _books.ExchangeHalted(_rules.Id);
@@ -69,12 +72,56 @@ namespace StockSim.Core
         public bool Imprisoned => (_regulation != null && _regulation.Imprisoned) || (_career != null && _career.Imprisoned);
         public int ImpactNumerator => _impactNumerator;
         public int SellImpactMultiplier => _sellImpactMultiplier;
+        public int UserLeverage => _userLeverage;
+        public bool NationalTeamActive => _books.NationalTeamActive;
+        public int DongfangIndexBps => _books.DongfangIndexBps;
+
+        public Money TradableSpendable
+        {
+            get
+            {
+                long units = Account.Spendable.Units;
+                if (_regulation != null)
+                    units -= _regulation.FrozenFunds.Units;
+                return Money.FromUnits(units < 0 ? 0 : units);
+            }
+        }
+
+        public int MaxLeverageFor(ExchangeRules rules)
+        {
+            if (rules == null)
+                return 1;
+            if (rules.Leverage > 1)
+                return rules.Leverage;
+            return rules.AllowShort ? 2 : 1;
+        }
+
+        public int EffectiveLeverage(ExchangeRules rules)
+        {
+            if (rules == null)
+                return 1;
+            int max = MaxLeverageFor(rules);
+            if (_userLeverage <= 0)
+                return rules.Leverage < 1 ? 1 : rules.Leverage;
+            return _userLeverage > max ? max : _userLeverage;
+        }
+
+        public CommandResult SetLeverage(int leverage)
+        {
+            Note(new SetLeverageCommand(leverage));
+            int max = MaxLeverageFor(_rules);
+            if (leverage < 1 || leverage > max)
+                return CommandResult.Fail("当前市场可用杠杆范围为 1x–" + max + "x");
+            _userLeverage = leverage;
+            return CommandResult.Success("杠杆已设为 " + leverage + "x");
+        }
 
         GameSimulation(SimConfig config)
         {
             _rules = config.Rules;
             Company = config.Company;
             Seed = config.Seed;
+            CampaignV3 = config.CampaignV3;
             _updatedModel = config.UpdatedModel;
             Stock = new Stock
             {
@@ -116,6 +163,7 @@ namespace StockSim.Core
             _goalProfit = config.GoalProfit;
             _startingCash = config.StartingCash;
             _bankCatalog = config.Banks ?? BankCatalog.Empty();
+            InitVaults();
             _banking = PlayerBanking.Unrestricted();
             _regulation = config.Regulation;
             _career = CareerState.Start(config.StartingCash, config.Hardcore);
@@ -173,6 +221,8 @@ namespace StockSim.Core
                 sim.AdvanceToNextOpen();
             sim._live = true;
             sim._inbox.Clear();
+            sim.SeedChapterExposure();
+            sim.SnapshotOpen();
             return sim;
         }
 
@@ -288,7 +338,8 @@ namespace StockSim.Core
         public DayReview BuildReview()
         {
             Candle day;
-            if (Phase == SessionPhase.Review && Market.Daily.Count > 0)
+            if (Phase == SessionPhase.Review && Market.Daily.Count > 0 &&
+                (!FinishedEarly || Market.Daily[Market.Daily.Count - 1].TradingDayIndex == _day))
                 day = Market.Daily[Market.Daily.Count - 1];
             else if (Market.Today.Count > 0)
                 day = CandleSeries.Aggregate(Market.Today, _day);
@@ -304,7 +355,9 @@ namespace StockSim.Core
                     IsDaily = true
                 };
             }
-            return DayReview.FromFills(day, _orders.TodayFills, ticker => FindBook(ticker)?.Engine.Prices.Last ?? day.Close);
+            var review = DayReview.FromFills(day, _orders.TodayFills, ticker => FindBook(ticker)?.Engine.Prices.Last ?? day.Close);
+            Reconcile(review);
+            return review;
         }
 
         public CommandResult PlaceOrder(Side side, OrderType type, int quantity, long limitPriceUnits)
@@ -329,25 +382,24 @@ namespace StockSim.Core
             if (_minuteCompleted)
                 return;
 
-            bool[] hit = _news.ApplyMinute(_day, _minute, _books.Items, _live, _inbox, IsRelevantNews);
-            Candle candle = _books.StepMinute(_day, _minute, hit, Market);
+            int sessionIdx = _rules.SessionIndex(_minute);
+            bool[] hit = _news.ApplyMinute(_day, _minute, _books.Items, _live, _inbox, IsRelevantNews, sessionIdx);
+            Candle candle = _books.StepMinute(_day, _minute, hit, Market, sessionIdx);
             if (_live)
             {
                 _news.RecordReactions(_day, _minute, _date, _books.Items);
+                CollectOutlookNews();
                 if (Investigation)
-                    for (int i = NewsTape.Count - 1; i >= 0; i--)
-                    {
-                        NewsEvent n = NewsTape[i];
-                        if (n.TradingDayIndex != _day || n.MinuteOfDay != _minute) break;
-                        if (n.ArchetypeId.StartsWith("case:")) Clues.Add(n);
-                    }
+                    foreach (var item in _news.LastPublished)
+                        if (item.ArchetypeId.StartsWith("case:")) Clues.Add(item);
             }
             _orders.MatchResting(this, candle);
             CheckMargins();
+            _books.UpdateNationalTeam(_live, _day, _minute, _inbox);
             bool wasHalted = _books.ExchangeHalted(_rules.Id);
             _books.UpdateHalts(_live);
             if (!wasHalted && _books.ExchangeHalted(_rules.Id))
-                _orders.CancelAll(this);
+                _orders.CancelExchange(this, _rules.Id);
             _minuteCompleted = true;
         }
 
@@ -371,6 +423,7 @@ namespace StockSim.Core
             Book active = _books.Find(ActiveTicker);
             _previousClose = active != null ? active.PreviousClose : Market.Prices.Last;
             PushEarnings(active);
+            if (_live) PublishOutlook();
             TickRegulation();
             TickCareer();
             if (_live)
@@ -396,6 +449,7 @@ namespace StockSim.Core
 
         void OpenDay(int tradingDay, CivilDate date)
         {
+            if (_live) SnapshotOpen();
             _books.ClearHalts();
             _day = tradingDay;
             _date = date;
@@ -406,6 +460,8 @@ namespace StockSim.Core
             foreach (KeyValuePair<string, PosSnap> pair in _positions)
                 pair.Value.Locked = 0;
             Account.Position.SettleNewDay();
+            if (_live || RunDay == 1)
+                OpenVaultDay();
             if (_live)
                 _banking.AccrueInterest();
             if (_live && _career != null && _career.Imprisoned)
@@ -438,6 +494,7 @@ namespace StockSim.Core
         /// </summary>
         public bool IsRelevantNews(NewsEvent item)
         {
+            if (CampaignV3 && item.ArchetypeId?.StartsWith("era:") == true) return true;
             // 重点公司主线里的大事，谁都该知道。
             if (item.ArchetypeId != null && item.ArchetypeId.StartsWith("case:")) return true;
             if (item.Major && item.ArchetypeId != null && item.ArchetypeId.StartsWith("story:"))
@@ -474,15 +531,28 @@ namespace StockSim.Core
             Book book = ActiveBook();
             if (book == null)
                 return CommandResult.Fail("没有持仓合约");
+            const int rollCooldown = 15;
+            if (_day - book.LastRollDay < rollCooldown)
+                return CommandResult.Fail("距离上次换月不足 " + rollCooldown + " 个交易日，暂不可再次移仓");
+            if (Account.Position.Quantity != 0)
+            {
+                int absQty = Math.Abs(Account.Position.Quantity);
+                Money notional = Market.Prices.Last * absQty;
+                Money fee = TradeFee(notional, Side.Sell);
+                if (TradableSpendable.Units < fee.Units)
+                    return CommandResult.Fail("移仓手续费不足（" + fee.ToYuanString() + " 元）");
+                Account.Cash -= fee;
+            }
+            book.LastRollDay = _day;
             book.Month += 1;
             if (book.Month > 12)
                 book.Month = 1;
             long tick = book.Rules.TickUnits < 1 ? 1 : book.Rules.TickUnits;
             long before = book.Engine.Prices.Last.Units;
-            book.Engine.Prices.ApplyFairDelta(-40);
+            book.Engine.Prices.ApplyFairDelta(-15);
             long gapTicks = book.Engine.Prices.Fair.Units / tick - before / tick;
             book.Engine.Prices.Nudge((int)(gapTicks / 2));
-            return CommandResult.Success("已换到第 " + book.Month + " 月");
+            return CommandResult.Success("已移仓换月到第 " + book.Month + " 月主力合约");
         }
 
         public void CollectSectors(List<SectorQuote> into)
@@ -501,17 +571,46 @@ namespace StockSim.Core
             string blocked;
             if (!_banking.CanTrade(_bankCatalog, next.Rules.Id, out blocked))
                 return CommandResult.Fail(blocked);
-            if (Phase != SessionPhase.Trading)
-                return CommandResult.Fail("收盘后不能换股");
-            _orders.CancelAll(this);
+            int prevIndex = Phase == SessionPhase.Trading ? _rules.SessionIndex(_minute) : -1;
             SavePosition();
             Adopt(next);
+            if (Phase == SessionPhase.Trading && prevIndex >= 0)
+                _minute = next.Rules.MinuteAtSessionIndex(prevIndex);
             return CommandResult.Success("已切换到 " + next.Name);
+        }
+
+        internal void RunInBookContext(string ticker, Action action)
+        {
+            if (string.IsNullOrEmpty(ticker) || ticker == ActiveTicker)
+            {
+                action();
+                return;
+            }
+            Book target = _books.Find(ticker);
+            if (target == null)
+            {
+                action();
+                return;
+            }
+            string prevTicker = ActiveTicker;
+            Book prevBook = _books.Find(prevTicker);
+            SavePosition();
+            Adopt(target);
+            try
+            {
+                action();
+            }
+            finally
+            {
+                SavePosition();
+                if (prevBook != null)
+                    Adopt(prevBook);
+            }
         }
 
         public Money Equity()
         {
-            Money equity = Account.Cash - _banking.Debt - _comeback.LoanDebt + PositionValue(Account.Position, Market.Prices.Last);
+            Money equity = Account.Cash + BankTotal - _banking.Debt - _comeback.LoanDebt + PositionValue(Account.Position, Market.Prices.Last);
             // Holdings in stocks other than the one on screen count too.
             var parked = new Position();
             foreach (KeyValuePair<string, PosSnap> pair in _positions)
@@ -599,7 +698,9 @@ namespace StockSim.Core
         {
             if (_regulation == null || _rules.Id != "dongfang" || quantity <= 0)
                 return;
-            if (side == Side.Sell && price.Units < Market.Prices.PreviousClose.Units)
+            Book active = ActiveBook();
+            bool againstSupport = _books.NationalTeamActive && (active == null || active.IsNationalTeamCore);
+            if (side == Side.Sell && againstSupport && price.Units < Market.Prices.PreviousClose.Units)
                 _smashToday = true;
         }
 
@@ -694,6 +795,7 @@ namespace StockSim.Core
                 CollectDongfangShort(pair.Key, pair.Value.Quantity, ref shortShares, ref floatShares, ref shortValue);
             }
 
+            bool support = _smashToday || (_books.NationalTeamActive && shortShares > 0);
             _regulation.AdvanceDay(new RegulationDay
             {
                 ShortShares = shortShares,
@@ -701,8 +803,8 @@ namespace StockSim.Core
                 ShortMarketValue = Money.FromUnits(shortValue),
                 NetEquity = Equity(),
                 Funds = Account.Cash,
-                SupportActive = _smashToday,
-                Calm = !_smashToday && shortShares == 0
+                SupportActive = support,
+                Calm = !support && shortShares == 0
             });
 
             if (_regulation.Imprisoned)
@@ -734,6 +836,7 @@ namespace StockSim.Core
         void WipeForPrison()
         {
             _orders.CancelAll(this);
+            WipeVaults();
             Account.Cash = Money.Zero;
             Account.ReservedCash = Money.Zero;
             PosSnap.Clear(Account.Position);

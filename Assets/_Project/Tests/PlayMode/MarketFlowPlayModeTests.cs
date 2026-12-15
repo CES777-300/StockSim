@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
+using UnityEngine.UIElements;
 using StockSim.Core;
 using StockSim.Unity;
 
@@ -24,6 +25,48 @@ namespace StockSim.Tests
             ProfileStore.Enabled = true;
             TerminalPrefs.PersistenceEnabled = true;
             SessionLaunch.Resident = false;
+        }
+
+        [UnityTest]
+        public IEnumerator FirstSession_OpeningDecisionAndForecastReachActualReview()
+        {
+            ClearSessions();
+            SessionLaunch.ChapterId = "1929";
+            var go = new GameObject("FirstSession");
+            var session = go.AddComponent<MarketSession>();
+            yield return null;
+            var screen = go.GetComponent<UIDocument>().rootVisualElement;
+            void Click(string name)
+            {
+                var button = screen.Q<Button>(name);
+                Assert.IsNotNull(button, name);
+                Assert.IsTrue(button.enabledInHierarchy, name);
+                using (var evt = NavigationSubmitEvent.GetPooled())
+                {
+                    evt.target = button;
+                    button.SendEvent(evt);
+                }
+            }
+            bool HasText(string text) => screen.Query<Label>().ToList().Exists(l => l.text?.Contains(text) == true);
+            Assert.IsTrue(HasText("20000.00"));
+            Click("news-proceed");
+            Assert.IsNotNull(screen.Q("mission-panel"));
+            Assert.IsTrue(HasText("本金 20%"));
+            Click("era-option-0");
+            Click("outlook-nav");
+            var input = screen.Q<TextField>("outlook-note");
+            Assert.IsNotNull(input);
+            input.value = "核对存单回款";
+            Click("outlook-save");
+            Click("to-close");
+            Assert.IsTrue(session.ReviewVisible);
+            StringAssert.Contains("累计成交额", session.ReviewText);
+            StringAssert.Contains("核对存单回款", session.ReviewText);
+            StringAssert.Contains("对照结果", session.ReviewText);
+            Click("review-hide");
+            Assert.IsFalse(session.ReviewVisible);
+            Click("review-reopen");
+            Assert.IsTrue(session.ReviewVisible);
         }
 
         [UnityTest]

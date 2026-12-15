@@ -19,7 +19,7 @@ namespace StockSim.Unity
         public int DefaultLots = 1;
         public int CustomFractionBps = 2500;
         public bool ForceEventSpeed = true;
-        public bool MuteNews;
+        public bool MuteNews, PauseOnFill, PauseOnNews;
         public bool AutoResume = true;
         public int DefaultSpeed = 1;
         public long AlertAboveUnits;
@@ -33,6 +33,8 @@ namespace StockSim.Unity
         public string Watch = "";
         public string WatchGroup = DefaultGroup;
         public bool ShowAttention = true;
+        public bool SoundEnabled = true;
+        public int SoundVolume = 65;
         public string Difficulty = DifficultyPreset.Standard;
 
         public const string DefaultGroup = "默认";
@@ -53,6 +55,8 @@ namespace StockSim.Unity
             prefs.DefaultLots = Clamp(PlayerPrefs.GetInt(Prefix + "lots", 1), 1, 20);
             prefs.CustomFractionBps = Clamp(PlayerPrefs.GetInt(Prefix + "frac", 2500), 100, 10000);
             prefs.ForceEventSpeed = PlayerPrefs.GetInt(Prefix + "force1", 1) == 1;
+            prefs.PauseOnFill = PlayerPrefs.GetInt(Prefix + "pauseFill", 0) == 1;
+            prefs.PauseOnNews = PlayerPrefs.GetInt(Prefix + "pauseNews", 0) == 1;
             prefs.MuteNews = PlayerPrefs.GetInt(Prefix + "muteNews", 0) == 1;
             prefs.AutoResume = PlayerPrefs.GetInt(Prefix + "autoResume", 1) == 1;
             prefs.DefaultSpeed = PlayerPrefs.GetInt(Prefix + "speed", 1);
@@ -67,6 +71,8 @@ namespace StockSim.Unity
             prefs.Watch = PlayerPrefs.GetString(Prefix + "watch", "");
             prefs.WatchGroup = PlayerPrefs.GetString(Prefix + "watchGroup", DefaultGroup);
             prefs.ShowAttention = PlayerPrefs.GetInt(Prefix + "attention", 1) == 1;
+            prefs.SoundEnabled = PlayerPrefs.GetInt(Prefix + "sound", 1) == 1;
+            prefs.SoundVolume = Clamp(PlayerPrefs.GetInt(Prefix + "volume", 65), 0, 100);
             prefs.Difficulty = DifficultyPreset.Normalize(PlayerPrefs.GetString(Prefix + "difficulty", DifficultyPreset.Standard));
             prefs.MigrateWatch();
             if (string.IsNullOrEmpty(prefs.WatchGroup))
@@ -89,6 +95,8 @@ namespace StockSim.Unity
             PlayerPrefs.SetInt(Prefix + "lots", DefaultLots);
             PlayerPrefs.SetInt(Prefix + "frac", CustomFractionBps);
             PlayerPrefs.SetInt(Prefix + "force1", ForceEventSpeed ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "pauseFill", PauseOnFill ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "pauseNews", PauseOnNews ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "muteNews", MuteNews ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "autoResume", AutoResume ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "speed", DefaultSpeed);
@@ -103,6 +111,8 @@ namespace StockSim.Unity
             PlayerPrefs.SetString(Prefix + "watch", Watch ?? "");
             PlayerPrefs.SetString(Prefix + "watchGroup", WatchGroup ?? DefaultGroup);
             PlayerPrefs.SetInt(Prefix + "attention", ShowAttention ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "sound", SoundEnabled ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "volume", SoundVolume);
             PlayerPrefs.SetString(Prefix + "difficulty", DifficultyPreset.Normalize(Difficulty));
             PlayerPrefs.Save();
         }

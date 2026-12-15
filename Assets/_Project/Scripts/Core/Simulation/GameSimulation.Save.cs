@@ -17,6 +17,8 @@ namespace StockSim.Core
         public string ChapterId = "";
         public bool Investigation;
         public bool UpdatedModel = true;
+        public int MarketModel;
+        public bool CampaignV3;
         public string Difficulty = DifficultyPreset.Standard;
         public bool Resident;
         public int Day;
@@ -26,6 +28,7 @@ namespace StockSim.Core
         public string DateText = "";
         public string EquityText = "";
         public readonly List<RecordedCommand> Log = new List<RecordedCommand>();
+        public readonly Dictionary<string, OutlookNote> Outlook = new Dictionary<string, OutlookNote>();
         /// <summary>开局时的技能等级。技能影响调研费，所以重放也要用同一套。</summary>
         public readonly Dictionary<string, int> Skills = new Dictionary<string, int>();
         /// <summary>沙盒局的开局设置；普通局为 null。</summary>
@@ -55,6 +58,8 @@ namespace StockSim.Core
             CommandCodec.Str(json, ChapterId);
             json.Append(",\"case\":").Append(Investigation ? "true" : "false");
             json.Append(",\"updatedModel\":").Append(UpdatedModel ? "true" : "false");
+            json.Append(",\"marketModel\":").Append(MarketModel);
+            json.Append(",\"campaignV3\":").Append(CampaignV3 ? "true" : "false");
             json.Append(",\"seed\":");
             CommandCodec.Str(json, Seed.ToString(CultureInfo.InvariantCulture));
             json.Append(",\"difficulty\":");
@@ -99,6 +104,7 @@ namespace StockSim.Core
             }
             if (Sandbox != null)
                 json.Append(",\"sandbox\":").Append(Sandbox.ToJson());
+            OutlookNote.Write(json, Outlook);
             json.Append(",\"log\":[");
             for (int i = 0; i < Log.Count; i++)
             {
@@ -120,6 +126,8 @@ namespace StockSim.Core
                 ChapterId = root.Has("chapter") ? root.Require("chapter").AsString() : "",
                 Investigation = root.Has("case") && root.Require("case").AsBool(),
                 UpdatedModel = root.Has("updatedModel") && root.Require("updatedModel").AsBool(),
+                CampaignV3 = root.Has("campaignV3") && root.Require("campaignV3").AsBool(),
+                MarketModel = root.Has("marketModel") ? root.Require("marketModel").AsInt() : 0,
                 Seed = ulong.Parse(root.Require("seed").AsString(), CultureInfo.InvariantCulture),
                 Difficulty = root.Require("difficulty").AsString(),
                 Resident = root.Require("resident").AsBool(),
@@ -158,6 +166,8 @@ namespace StockSim.Core
             }
             if (root.Has("sandbox"))
                 save.Sandbox = SandboxSettings.Read(root.Require("sandbox"));
+            if (root.Has("outlook"))
+                OutlookNote.Read(root.Require("outlook"), save.Outlook);
             List<JsonValue> log = root.Require("log").Array;
             for (int i = 0; i < log.Count; i++)
                 save.Log.Add(CommandCodec.Decode(log[i]));
@@ -175,6 +185,8 @@ namespace StockSim.Core
                 ChapterId = Chapter?.Id ?? "",
                 Investigation = Investigation,
                 UpdatedModel = _updatedModel,
+                MarketModel = _books.ModelVersion,
+                CampaignV3 = CampaignV3,
                 Difficulty = DifficultyPreset.Normalize(difficulty),
                 Resident = resident,
                 Day = _day,
@@ -185,6 +197,8 @@ namespace StockSim.Core
                 EquityText = EarningsCalendar.Big(Equity())
             };
             save.Log.AddRange(_commandLog);
+            foreach (var pair in _outlookNotes)
+                save.Outlook.Add(pair.Key, pair.Value);
             foreach (KeyValuePair<string, int> pair in _skills)
                 save.Skills[pair.Key] = pair.Value;
             return save;
@@ -201,6 +215,8 @@ namespace StockSim.Core
             sim.CatchUp(new GameClock(save.Day, sim._date, save.Minute));
             if (save.Completed && sim.Phase == SessionPhase.Trading && !sim._minuteCompleted)
                 sim.CompleteMinute();
+            foreach (var pair in save.Outlook)
+                sim._outlookNotes.Add(pair.Key, pair.Value);
             return sim;
         }
 
@@ -208,6 +224,8 @@ namespace StockSim.Core
         {
             config.Seed = save.Seed;
             config.UpdatedModel = save.UpdatedModel;
+            config.MarketModel = save.MarketModel;
+            config.CampaignV3 = save.CampaignV3;
             config.Investigation = save.Investigation;
             if (!string.IsNullOrEmpty(save.ChapterId))
             {
