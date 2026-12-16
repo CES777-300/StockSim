@@ -217,7 +217,9 @@ namespace StockSim.Unity
                     "    /    " + (bank.IssueFee.Units == 0 ? "免开卡费" : "开卡费 " + Cash(bank.IssueFee)), "bn-white"));
                 card.Add(body);
                 card.tooltip = bank.Name + "   ·   " + vault.SpecialDescription;
-                foreach (var item in card.Query<VisualElement>().ToList()) item.pickingMode = PickingMode.Ignore;
+                // Query also visits the button itself. Only its artwork and text pass clicks through.
+                foreach (var item in card.Query<VisualElement>().ToList())
+                    if (item != card) item.pickingMode = PickingMode.Ignore;
                 grid.Add(card);
             }
             if (grid.childCount == 0)

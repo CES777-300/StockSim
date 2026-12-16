@@ -155,7 +155,8 @@ namespace StockSim.Unity
             row.Add(Desk.Text(issue.Title, "outlook-question"));
             row.Add(Desk.Text(issue.Brief, "outlook-data"));
             row.Add(Desk.Text(issue.Due, "outlook-small"));
-            foreach (var e in row.Query<VisualElement>().ToList()) e.pickingMode = PickingMode.Ignore;
+            foreach (var item in row.Query<VisualElement>().ToList())
+                if (item != row) item.pickingMode = PickingMode.Ignore;
             return row;
         }
 

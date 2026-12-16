@@ -24,6 +24,10 @@ namespace StockSim.Tests
             _sim = GameSimulation.Start(config);
             _host = new GameObject("TerminalActions");
             _settings = Object.Instantiate(Resources.Load<PanelSettings>("StockSimPanel"));
+            // Match MarketSession so the first row is on screen even in the batch editor.
+            _settings.scaleMode = PanelScaleMode.ScaleWithScreenSize;
+            _settings.screenMatchMode = PanelScreenMatchMode.Expand;
+            _settings.referenceResolution = new Vector2Int(1920, 1080);
             var doc = _host.AddComponent<UIDocument>();
             doc.panelSettings = _settings;
             _root = doc.rootVisualElement;
@@ -49,6 +53,71 @@ namespace StockSim.Tests
             }
         }
 
+        // NavigationSubmit can invoke a button even when a mouse cannot reach it.
+        static void ClickAt(Button button, VisualElement surface)
+        {
+            Assert.IsNotNull(button);
+            Assert.IsNotNull(surface);
+            var point = surface.worldBound.center;
+            var hit = button.panel.Pick(point);
+            Assert.AreSame(button, hit, $"{button.name} at {point}, pickingMode={button.pickingMode}, hit {hit?.name} ({hit?.GetType().Name})");
+            var mouse = new Event { mousePosition = point, button = 0, clickCount = 1, type = EventType.MouseDown };
+            using (var down = PointerDownEvent.GetPooled(mouse))
+            {
+                down.target = hit;
+                hit.SendEvent(down);
+            }
+            mouse.type = EventType.MouseUp;
+            using (var up = PointerUpEvent.GetPooled(mouse))
+            {
+                up.target = hit;
+                hit.SendEvent(up);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Mouse_AtmLabelLogoAndReturnOpenTheRightBank()
+        {
+            var ui = new MarketView(_root);
+            ui.BindPrefs(new TerminalPrefs());
+            ui.ShowBank(_sim, (id, kind) => { }, (id, kind) => { }, () => { });
+            yield return null;
+            yield return null;
+            var first = _root.Q<Button>("bank-open-jiangzuo");
+            var enter = first.Query<Label>().ToList().Find(label => label.text.Contains("进入 ATM"));
+            ClickAt(first, enter);
+            yield return null;
+            Assert.IsNotNull(_root.Q("bank-atm-jiangzuo"));
+            var deposit = _root.Q<Button>("bank-tab-deposit");
+            ClickAt(deposit, deposit);
+            yield return null;
+            Assert.IsNotNull(_root.Q("bank-content-deposit"));
+            var back = _root.Q<Button>("bank-back");
+            ClickAt(back, back);
+            yield return null;
+            yield return null;
+            var next = _root.Q<Button>("bank-open-linchuan");
+            ClickAt(next, next.Q<Image>("brand-linchuan"));
+            Assert.IsNotNull(_root.Q("bank-atm-linchuan"));
+        }
+
+        [UnityTest]
+        public IEnumerator Mouse_OutlookCardSelectsAnotherStory()
+        {
+            var ui = new MarketView(_root);
+            ui.BindPrefs(new TerminalPrefs());
+            ui.ShowOutlook(_sim);
+            yield return null;
+            yield return null;
+            var cards = _root.Query<Button>(className: "outlook-card").ToList();
+            Assert.GreaterOrEqual(cards.Count, 2);
+            var next = cards[1];
+            var key = next.name;
+            Assert.IsFalse(next.ClassListContains("outlook-chosen"));
+            ClickAt(next, next.Q<Label>(className: "outlook-question"));
+            Assert.IsTrue(_root.Q<Button>(key).ClassListContains("outlook-chosen"));
+        }
+
         [UnityTest]
         public IEnumerator Atm_AllThirtyBanksHaveTwoRowsOfFiveKeysAndIndependentServices()
         {
@@ -60,7 +129,10 @@ namespace StockSim.Tests
             var services = new System.Collections.Generic.HashSet<string>();
             foreach (var bank in _sim.BankBook.Banks)
             {
-                Activate(_root.Q<Button>("bank-open-" + bank.Id));
+                _root.Q<TextField>("bank-search").value = bank.Id;
+                yield return null;
+                var card = _root.Q<Button>("bank-open-" + bank.Id);
+                ClickAt(card, card);
                 var atm = _root.Q("bank-atm-" + bank.Id);
                 Assert.IsNotNull(atm, bank.Id);
                 var logo = atm.Q<Image>("brand-" + bank.Id);
