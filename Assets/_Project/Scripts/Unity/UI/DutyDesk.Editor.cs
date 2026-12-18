@@ -27,12 +27,15 @@ namespace StockSim.Unity
             paper.Add(Desk.Text("城市快讯      /      " + _sim.Clock.Date.ToString() + "      /      校样", "proof-caption"));
             var order = Shuffle(4);
             var options = new Button[4];
+            // [任务 09c] 来源标识和稿件正文分层，已入版状态始终可见。
+            var sources = new Label[4];
             var slots = new Button[2];
             var positions = new[] { -1,-1 };
             string Source(int i) => item.Source(i);
             string Fact(int i) => item.Fact(i);
             var status = Desk.Text("", "duty-note");
-            Button swap = null, submit = null;
+            // [任务 09c] 所有 Render 回调捕获的控件在注册前声明。
+            Button swap = null, submit = null, clear = null;
             for (int i=0; i<slots.Length; i++)
             {
                 int n = i;
@@ -51,7 +54,9 @@ namespace StockSim.Unity
             });
             swap.name = "swap-proof";
             foot.Add(swap);
-            foot.Add(Desk.Action("清空版面", () => { positions[0] = positions[1] = -1; Render(); }));
+            // [任务 09c] 编辑工具与签发分开，空版不允许清空。
+            clear = Desk.Action("清空版面", () => { positions[0] = positions[1] = -1; Render(); });
+            foot.Add(clear);
             _stage.Add(foot);
             bool Ready() => positions[0] >= 0 && positions[1] >= 0;
             submit = Submit("签发本版", Ready, () =>
@@ -69,8 +74,9 @@ namespace StockSim.Unity
                     var card = options[n];
                     int slot = Array.IndexOf(positions,i);
                     card.EnableInClassList("used", slot != -1);
-                    card.text = (slot == -1 ? ((char)('A'+n)).ToString() : (slot == 0 ? "标题" : "补充")) +
-                        "      " + Source(i) + "\n" + Fact(i);
+                    // [任务 09c] 单独更新来源行，不重建拖动节点。
+                    sources[n].text = (slot == -1 ? ((char)('A'+n)).ToString() : (slot == 0 ? "标题" : "补充")) +
+                        "      " + Source(i);
                 }
                 for (int j=0; j<slots.Length; j++)
                 {
@@ -82,6 +88,7 @@ namespace StockSim.Unity
                     "先找「" + (positions[0] < 0 ? item.Lead : item.Detail) + "」的可靠材料。";
                 submit.SetEnabled(Ready());
                 swap.SetEnabled(Ready());
+                clear.SetEnabled(positions[0] >= 0 || positions[1] >= 0);
             }
             void Place(int i, int target)
             {
@@ -104,6 +111,13 @@ namespace StockSim.Unity
                 int i = order[n];
                 var button = Desk.Action("", () => Place(i,-1), "proof-wire");
                 button.name = "newswire-" + n;
+                // [任务 09c] 文字不拦截鼠标，按下、拖动和松开均归属于原稿按钮。
+                sources[n] = Desk.Text("", "wire-source");
+                var text = Desk.Text(Fact(i), "wire-fact");
+                sources[n].pickingMode = text.pickingMode = PickingMode.Ignore;
+                button.Add(sources[n]);
+                button.Add(text);
+                button.tooltip = Source(i) + "  /  " + Fact(i);
                 AttachClipping(button, slots, Fact(i), target => Place(i,target));
                 options[n] = button;
                 wire.Add(button);

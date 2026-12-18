@@ -6,6 +6,7 @@
   "tickUnits": 100,
   "tPlusDays": 0,
   "allowShort": true,
+  "maxLeverage": 5,
   "leverage": 1,
   "commissionNumerator": 25,
   "commissionDenominator": 100000,

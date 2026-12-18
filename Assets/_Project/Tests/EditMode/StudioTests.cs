@@ -32,6 +32,7 @@ namespace StockSim.Tests
         {
             var chapters = Config().Chapters;
             Assert.AreEqual(5, chapters.Count(c => !c.Theme));
+            // [任务 10a] 验证菜单保留二十个独立专题，逐个运行到结局。
             Assert.AreEqual(20, chapters.Count(c => c.Theme));
             Assert.AreEqual(25, chapters.Select(c => c.Id).Distinct().Count());
             foreach (var chapter in chapters)
@@ -114,7 +115,7 @@ namespace StockSim.Tests
             Assert.AreEqual(2, config.NewsEveryDays);
             Assert.AreEqual(1500, config.EventImpulseBps);
             Assert.AreEqual(0, config.Rules.MinCommission.Units);
-            Assert.AreEqual(Money.FromYuan(150), config.Comeback.FindJob("night_desk").Wage);
+            Assert.AreEqual(Money.FromYuan(375), config.Comeback.FindJob("night_desk").Wage);
         }
 
         [Test]
@@ -163,7 +164,7 @@ namespace StockSim.Tests
             Assert.IsTrue(sim.FinishShift("night_desk", 100).Ok);
             Assert.IsFalse(sim.FinishShift("night_desk", 100).Ok);
             Assert.IsTrue(sim.AdvanceToNextOpen());
-            Assert.AreEqual(Money.FromYuan(1020), sim.Comeback.Earned);
+            Assert.AreEqual(Money.FromYuan(2550), sim.Comeback.Earned);
             sim = Reload(sim);
             Assert.AreEqual(80, sim.Comeback.Satisfaction);
             for (int i = 0; i < 2; i++)

@@ -104,7 +104,19 @@ namespace StockSim.Unity
                 Btn("查看委托", () => OpenTab(1, sim, run))));
             if (sim.CareerLog.Count > 0) work.Add(Note(sim.CareerLog[sim.CareerLog.Count - 1]));
             body.Add(work);
-            return body;
+            // [任务 12] 导师与当前回单并排放置，收入分账可直接进入生涯记录。
+            var overview = Desk.Box("career-overview");
+            body.AddToClassList("career-main");
+            overview.Add(body);
+            var side = Desk.Box("career-brief");
+            side.Add(Desk.Scene("career"));
+            side.Add(Desk.Text("收入分账", "section"));
+            side.Add(Kv("交易净利", sim.MentorProfit.ToSignedYuanString()));
+            side.Add(Kv("人物委托净收入", sim.ProjectNet.ToSignedYuanString()));
+            side.Add(Kv("工作与比赛所得", sim.Comeback.Earned.ToYuanString()));
+            side.Add(Desk.Action("查看生涯记录", () => OpenTab(7, sim, run)));
+            overview.Add(side);
+            return overview;
         }
 
         static string WorkTerms(GameSimulation sim, ProjectOffer offer, bool follow)

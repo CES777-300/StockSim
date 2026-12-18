@@ -87,6 +87,9 @@ namespace StockSim.Unity
             _stage.Add(targets);
             var board = Desk.Box("night-frame");
             var plot = new PriceChart { name = "shift-chart" };
+            // [任务 09c] [任务 06a] 正式历史使用行情日历，练习数据沿用编号。
+            if (_sim.DailyHistory.Count >= bars.Count)
+                plot.SetReferenceClock(_sim.Clock.TradingDayIndex, _sim.Clock.Date);
             plot.SetWindow(bars.Count, false);
             plot.SetSeries(bars, null, false, bars[0].Open.Units, bars[bars.Count-1].Close.Units);
             plot.AddToClassList("night-plot");
@@ -171,7 +174,10 @@ namespace StockSim.Unity
                 button.name = "night-bar-" + n;
                 button.RegisterCallback<PointerEnterEvent>(_ => Read(n));
                 button.RegisterCallback<FocusInEvent>(_ => Read(n));
-                button.Add(Desk.Text((n+1).ToString("00"), "night-number"));
+                // [任务 09c] 编号与图柱是同一点击区域。
+                var number = Desk.Text((n+1).ToString("00"), "night-number");
+                number.pickingMode = PickingMode.Ignore;
+                button.Add(number);
                 columns[n] = button;
                 overlay.Add(button);
             }

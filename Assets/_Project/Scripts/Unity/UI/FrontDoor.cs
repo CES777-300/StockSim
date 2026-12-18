@@ -18,6 +18,8 @@ namespace StockSim.Unity
 
     public sealed class FrontDoor : MonoBehaviour
     {
+        // [任务 10a] 菜单与卡片共用一次读取的章节清单。
+        System.Collections.Generic.List<Scenario> _chapters;
         Label _difficultyHint;
         bool _resident;
         string _difficulty = DifficultyPreset.Standard;
@@ -139,6 +141,8 @@ namespace StockSim.Unity
             document.panelSettings = panel;
             _root = document.rootVisualElement;
             _root.styleSheets.Add(Resources.Load<StyleSheet>("Market"));
+            // [任务 10a] 首页也使用剧情样式和场景模板。
+            _root.styleSheets.Add(Resources.Load<StyleSheet>("Campaign"));
             _root.AddToClassList("screen");
             _root.AddToClassList("home");
             _root.style.flexGrow = 1;
@@ -185,8 +189,13 @@ namespace StockSim.Unity
             page.Add(MenuButton("不设身份", () => Choose(false)));
             page.Add(Hint("五个交易所从第一天都能进。"));
             page.Add(Sub("或选择独立章节    /    不设身份"));
-            page.Add(MenuButton("剧情模式    ·    5 个年代", () => Chapters(false)));
-            page.Add(MenuButton("题材专题    ·    20 个市场", () => Chapters(true)));
+            // [任务 10a] 标题按数据文件中的实际数量展示。
+            string dir = Application.isEditor ? Path.Combine(Application.dataPath, "_Project", "Data")
+                : Path.Combine(Application.streamingAssetsPath, "StockSim");
+            _chapters = Scenario.Load(dir);
+            int themes = _chapters.FindAll(item => item.Theme).Count;
+            page.Add(MenuButton("剧情模式    ·    " + (_chapters.Count - themes) + " 个年代", () => Chapters(false)));
+            page.Add(MenuButton("题材专题    ·    " + themes + " 个市场", () => Chapters(true)));
             page.Add(MenuButton("返回主菜单", () =>
             {
                 _identityPage.style.display = DisplayStyle.None;
@@ -195,14 +204,15 @@ namespace StockSim.Unity
             return page;
         }
 
+        // [任务 10a] 五个年代并排。选择通关条件不离开章节选择页。
         void Chapters(bool themes)
         {
-            string dir = Application.isEditor ? Path.Combine(Application.dataPath, "_Project", "Data")
-                : Path.Combine(Application.streamingAssetsPath, "StockSim");
+            Profile profile = ProfileStore.Load();
             Desk.Modal(_root, close =>
             {
                 var panel = Desk.Box("dialog");
-                panel.style.width = 1150;
+                panel.style.width = 1710;
+                panel.style.maxWidth = Length.Percent(96);
                 panel.style.maxHeight = 860;
                 panel.style.flexDirection = FlexDirection.Column;
                 var head = Desk.Text(themes ? "题材专题   /   六日观察" : "剧情模式   /   十二日旅程", "headline");
@@ -216,24 +226,49 @@ namespace StockSim.Unity
                 scroll.style.flexGrow = 1;
                 scroll.style.flexShrink = 1;
                 scroll.style.minHeight = 0;
-                scroll.style.maxHeight = 600;
-                scroll.style.marginBottom = 12;
-                foreach (Scenario chapter in Scenario.Load(dir))
+                scroll.style.maxHeight = 550;
+                scroll.contentContainer.AddToClassList("era-grid");
+                var rules = Desk.Text("", "era-rules");
+                rules.name = "chapter-rules";
+                Button selected = null;
+                int index = 0;
+                foreach (Scenario chapter in _chapters)
                 {
                     if (chapter.Theme != themes) continue;
-                    var row = Desk.Box("setting-line");
-                    var info = Desk.Box("entry-info");
-                    info.Add(Desk.Text((themes ? "" : chapter.Start.Year + "     ") + chapter.Title, "section"));
-                    info.Add(Desk.Text(themes ? string.Join("    /    ", chapter.Names) : chapter.Intro, "copy"));
-                    info.Add(Desk.Text(chapter.Requirements(true), "copy"));
-                    row.Add(info);
-                    row.Add(Desk.Action("开始", () => { SoundDesk.PlayClick(); close(); _resident = false; Begin(chapter.Id); }, "primary"));
+                    var row = Desk.Template("ChapterCard");
+                    row.name = "chapter-" + chapter.Id;
+                    row.AddToClassList(themes ? "era-theme" : "era-" + chapter.Id);
+                    var scene = row.Q("scene");
+                    if (themes) scene.style.display = DisplayStyle.None;
+                    else scene.Add(Desk.Scene(chapter.Id));
+                    string cleared = profile.ChaptersCleared.Contains(chapter.Id) ? "    已通关" : "";
+                    index++;
+                    row.Q<Label>("era-date").text = (themes ? "专题  " + index.ToString("00") : chapter.Start.Year.ToString()) + cleared;
+                    row.Q<Label>("era-title").text = chapter.Title;
+                    row.Q<Label>("era-intro").text = chapter.Intro;
+                    if (themes) row.Q(className: "era-copy").Add(Desk.Text(string.Join("   /   ", chapter.Names), "hint"));
+                    var details = row.Q<Button>("details");
+                    void Preview()
+                    {
+                        selected?.RemoveFromClassList("is-on");
+                        selected = details;
+                        selected.AddToClassList("is-on");
+                        rules.text = chapter.Title + "    /    " + chapter.Requirements(true);
+                        Desk.Reveal(rules);
+                    }
+                    details.clicked += Preview;
+                    if (selected == null) Preview();
+                    var start = row.Q<Button>("start");
+                    start.clicked += () => { SoundDesk.PlayClick(); close(); _resident = false; Begin(chapter.Id); };
                     scroll.Add(row);
                 }
                 panel.Add(scroll);
+                panel.Add(rules);
+                var footer = Desk.Box("dialog-actions");
                 var back = Desk.Action("返回新游戏", () => { SoundDesk.PlayClick(); close(); });
                 back.style.flexShrink = 0;
-                panel.Add(back);
+                footer.Add(back);
+                panel.Add(footer);
                 return panel;
             });
         }

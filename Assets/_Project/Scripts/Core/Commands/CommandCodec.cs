@@ -81,6 +81,9 @@ namespace StockSim.Core
                 case "verdict":
                     command = new VerdictCommand(Arg(0) == "1");
                     break;
+                case "stance":
+                    command = new StoryStanceCommand(Arg(0), int.Parse(Arg(1), CultureInfo.InvariantCulture));
+                    break;
                 case "era_decision":
                     command = new EraDecisionCommand(int.Parse(Arg(0), CultureInfo.InvariantCulture),
                         int.Parse(Arg(1), CultureInfo.InvariantCulture));
@@ -89,10 +92,18 @@ namespace StockSim.Core
                     command = new FinishEarlyCommand();
                     break;
                 case "shift":
-                    var proofs = new int[args.Count - 2];
+                    // 新版第三个参数是 "i" + 跑单实收；旧存档没有这一段，向后兼容。
+                    int skip = 2;
+                    long shiftIncome = 0;
+                    if (args.Count > 2 && Arg(2).StartsWith("i", StringComparison.Ordinal))
+                    {
+                        shiftIncome = long.Parse(Arg(2).Substring(1), CultureInfo.InvariantCulture);
+                        skip = 3;
+                    }
+                    var proofs = new int[args.Count - skip];
                     for (int i = 0; i < proofs.Length; i++)
-                        proofs[i] = int.Parse(Arg(i + 2), CultureInfo.InvariantCulture);
-                    command = new ShiftCommand(Arg(0), int.Parse(Arg(1), CultureInfo.InvariantCulture), proofs);
+                        proofs[i] = int.Parse(Arg(i + skip), CultureInfo.InvariantCulture);
+                    command = new ShiftCommand(Arg(0), int.Parse(Arg(1), CultureInfo.InvariantCulture), shiftIncome, proofs);
                     break;
                 case "career":
                     command = new CareerActionCommand((CareerAction)int.Parse(Arg(0), CultureInfo.InvariantCulture),
@@ -151,6 +162,7 @@ namespace StockSim.Core
                 case EmigrateCommand _: return "emigrate";
                 case WaiveCaseCommand _: return "waive_case";
                 case VerdictCommand _: return "verdict";
+                case StoryStanceCommand _: return "stance";
                 case EraDecisionCommand _: return "era_decision";
                 case FinishEarlyCommand _: return "finish_early";
                 case ShiftCommand _: return "shift";
@@ -185,13 +197,18 @@ namespace StockSim.Core
                 case UseBankCardCommand use:
                     return new[] { use.BankId, use.Kind };
                 case VerdictCommand vote: return new[] { vote.Confirmed ? "1" : "0" };
+                case StoryStanceCommand stance: return new[] { stance.ArchetypeId, Int(stance.Stance) };
                 case EraDecisionCommand pick: return new[] { Int(pick.Stage), Int(pick.Option) };
                 case ShiftCommand shift:
-                    var proofArgs = new string[shift.Misprints.Count + 2];
+                    // 旧存档里 shift 只有 jobId/score/校样；跑单实收用 "iN" 段插在校样之前，解码端靠前缀识别。
+                    int incomeSlot = shift.IncomeUnits != 0 ? 1 : 0;
+                    var proofArgs = new string[shift.Misprints.Count + 2 + incomeSlot];
                     proofArgs[0] = shift.JobId;
                     proofArgs[1] = Int(shift.Score);
+                    if (incomeSlot > 0)
+                        proofArgs[2] = "i" + shift.IncomeUnits.ToString(CultureInfo.InvariantCulture);
                     for (int i = 0; i < shift.Misprints.Count; i++)
-                        proofArgs[i + 2] = Int(shift.Misprints[i]);
+                        proofArgs[i + 2 + incomeSlot] = Int(shift.Misprints[i]);
                     return proofArgs;
                 case CareerActionCommand career:
                     return new[] { Int((int)career.Action), Int(career.Ticket), Int(career.Answer), career.Contact };

@@ -1,0 +1,16 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <!-- [任务 10a] 单个年代或专题的可编辑卡片。 -->
+    <Style src="Campaign.uss" />
+    <ui:VisualElement class="chapter-card">
+        <ui:VisualElement name="scene" class="era-scene" picking-mode="Ignore" />
+        <ui:VisualElement class="era-copy">
+            <ui:Label name="era-date" class="era-date" />
+            <ui:Label name="era-title" class="era-title" />
+            <ui:Label name="era-intro" class="era-intro" />
+        </ui:VisualElement>
+        <ui:VisualElement class="era-footer">
+            <ui:Button name="details" class="btn" text="通关条件" />
+            <ui:Button name="start" class="primary" text="开始" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

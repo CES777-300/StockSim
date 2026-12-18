@@ -40,6 +40,8 @@ namespace StockSim.Unity
                 _lobby = "全部银行";
                 _country = null;
                 _openableOnly = false;
+                // [任务 08] 每个新局默认使用桌面键鼠输入。
+                _showKeypad = false;
                 Invalidate();
             }
             _sim = sim;
@@ -99,17 +101,22 @@ namespace StockSim.Unity
             return tile;
         }
 
+        // [任务 03 / 07 / 08] 单位放在指标标题，只有纯数字使用等宽字形。
         static VisualElement Metric(string label, string amount)
         {
             var col = Desk.Box("bn-col");
-            col.Add(Text(label, "bn-muted"));
-            col.Add(Text(amount, "bn-value"));
+            bool money = amount.EndsWith(" 元", StringComparison.Ordinal);
+            col.Add(Text(money ? label + "（元）" : label, "bn-muted"));
+            var value = Text(money ? amount.Substring(0, amount.Length - 2) : amount, "bn-value");
+            if (money) value.AddToClassList("bn-tabular");
+            col.Add(value);
             return col;
         }
 
         static string Cash(Money amount) => amount.ToYuanString() + " 元";
         static string CountryLabel(string country) => string.IsNullOrEmpty(country) ? "离岸" : country;
 
+        // [任务 07] 大厅筛选、搜索和卡片随可用宽度换行。
         void DrawLobby()
         {
             BankCatalog catalog = _sim.BankBook;
@@ -134,7 +141,7 @@ namespace StockSim.Unity
             if (_lobby == "我的卡包")
             {
                 Root.Add(Held(catalog, banking, _onUse));
-                Root.Add(Note("进入 ATM后打开「银行卡」，可申领新卡或升级。"));
+                Root.Add(Note("进入 ATM 后打开「银行卡」，可申领新卡或升级。"));
                 Root.Add(Action("查看全部银行", () => { _lobby = "全部银行"; Draw(); }));
                 return;
             }
@@ -153,12 +160,18 @@ namespace StockSim.Unity
                 return;
             }
 
-            var filters = Desk.Box("bn-row");
+            var filters = Desk.Box("bn-filters");
             var grid = Desk.Box("bn-grid");
+            // [任务 07] 仅在经过断点时切换列数，不在尺寸回调里重建按钮。
+            grid.RegisterCallback<GeometryChangedEvent>(e =>
+            {
+                grid.EnableInClassList("bn-two", e.newRect.width < 1200);
+                grid.EnableInClassList("bn-one", e.newRect.width < 800);
+            });
             var search = new TextField { name = "bank-search" };
             search.AddToClassList("bare-field");
             search.AddToClassList("bn-search");
-            search.textEdition.placeholder = "搜索银行或特色服务";
+            search.textEdition.placeholder = "搜索银行、柜员或专属服务";
             search.SetValueWithoutNotify(_query);
             search.RegisterValueChangedCallback(e => { _query = e.newValue.Trim(); FillGrid(grid); });
             filters.Add(search);
@@ -175,7 +188,7 @@ namespace StockSim.Unity
             foreach (var country in countries)
                 Filter(CountryLabel(country),_country == country, () => _country = country);
             Root.Add(filters);
-            filters = Desk.Box("bn-row");
+            filters = Desk.Box("bn-filters");
             Filter("全部卡种",_kind == "", () => _kind = "");
             foreach (var pair in catalog.KindNames)
                 Filter(pair.Value, _kind == pair.Key, () => _kind = pair.Key);
@@ -200,24 +213,34 @@ namespace StockSim.Unity
                 if (_openableOnly && !CanOpenAny(catalog,bank,_sim.Banking,equity)) continue;
                 if ((bank.Name+bank.Id+vault.SpecialName+vault.Staff).IndexOf(_query,StringComparison.OrdinalIgnoreCase) < 0) continue;
                 var card = Action("", () => Portal(bank), "bank-open-" + bank.Id, "bn-branch");
+                // [任务 07 / 14] 整张卡使用暗底，行徽、行名与账户状态各自可辨。
                 var header = Desk.Box("bn-cardtop");
-                header.Add(Plate(bank, 188));
-                var badge = Text(CountryLabel(bank.CountryName) + "    /    " + vault.Status,"bn-stamp");
-                header.Add(badge);
+                header.Add(BankIdentity.Badge(bank.Id, bank.Name));
+                var status = Desk.Box("bn-status");
+                status.EnableInClassList("is-blocked", vault.Blocked);
+                status.Add(Desk.Box("bn-status-dot"));
+                status.Add(Text(vault.Status, "bn-stamp"));
+                header.Add(status);
                 card.Add(header);
+
                 var body = Desk.Box("bn-cardbody");
-                body.style.backgroundColor = BankIdentity.Accent(bank.Id);
-                var line = Desk.Box("bn-row");
-                var service = Text(vault.SpecialName, "bn-service");
-                service.style.flexGrow = 1;
-                line.Add(service);
-                line.Add(Text("进入 ATM  →","bn-white"));
-                body.Add(line);
-                body.Add(Text(vault.Balance.Units > 0 ? "本行余额    " + Cash(vault.Balance) : bank.Note +
-                    "    /    " + (bank.IssueFee.Units == 0 ? "免开卡费" : "开卡费 " + Cash(bank.IssueFee)), "bn-white"));
+                var service = Desk.Box("bn-benefit");
+                service.Add(Text(CountryLabel(bank.CountryName) + "    /    " + vault.SpecialName, "bn-service"));
+                if (vault.Balance.Units > 0)
+                {
+                    var balance = Desk.Box("bn-saved");
+                    balance.Add(Text("存款余额（元）", "bn-muted"));
+                    balance.Add(Text(vault.Balance.ToYuanString(), "bn-tabular"));
+                    service.Add(balance);
+                }
+                else
+                    service.Add(Text(bank.Note + "    /    " + (bank.IssueFee.Units == 0 ?
+                        "免开卡费" : "开卡费 " + Cash(bank.IssueFee)), "bn-muted"));
+                body.Add(service);
+                body.Add(Text("进入 ATM  →","bn-enter"));
                 card.Add(body);
                 card.tooltip = bank.Name + "   ·   " + vault.SpecialDescription;
-                // Query also visits the button itself. Only its artwork and text pass clicks through.
+                // [任务 07] 图文只负责显示，保留整张卡片的鼠标命中。
                 foreach (var item in card.Query<VisualElement>().ToList())
                     if (item != card) item.pickingMode = PickingMode.Ignore;
                 grid.Add(card);
@@ -259,7 +282,8 @@ namespace StockSim.Unity
                 seen.Add(rules.Id);
                 bool ok = banking.CanTrade(catalog, rules.Id, out string reason);
                 var row = Kv(rules.Name, ok ? "可以交易" : "不能交易");
-                row.ElementAt(1).style.color = ok ? new Color(0.741f, 0.741f, 0.741f) : new Color(0.588f, 0.588f, 0.588f);
+                // [任务 07] 文字和色彩同时传达权限。
+                row.ElementAt(1).style.color = ok ? Desk.Ink : Desk.Muted;
                 card.Add(row);
                 if (!ok && why == null)
                     why = reason;

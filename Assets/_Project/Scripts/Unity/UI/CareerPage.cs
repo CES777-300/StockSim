@@ -20,7 +20,8 @@ namespace StockSim.Unity
 
         public CareerPage()
         {
-            Desk.Center(Root, 1060);
+            // [任务 12] 扩展生涯页内容区宽度至 1420，改善宽屏下四周大黑洞留白
+            Desk.Center(Root, 1420);
             Root.AddToClassList("career-page");
             var sheet = Resources.Load<StyleSheet>("Career");
             if (sheet != null) Root.styleSheets.Add(sheet);
@@ -258,8 +259,18 @@ namespace StockSim.Unity
             Money limit = terms.LimitFor(sim.Career.Credit);
             var card = Card(terms.Name + "    /    模拟借款账户");
             Money room = Money.FromUnits(Math.Max(0, limit.Units - comeback.LoanDebt.Units));
-            card.Add(Desk.Text(room.ToYuanString() + " 元", "home-title"));
-            card.Add(Note("可用额度    ·    信用 " + sim.Career.Credit + "     总限额 " + limit.ToYuanString()));
+            // [任务 03/09c/12] 额度与账单分栏，数字跟随盘口字面，单独保留中文单位。
+            var split = Desk.Box("loan-split");
+            card.AddToClassList("loan-half");
+            split.Add(card);
+            var editor = Card("模拟借款    /    账单预览");
+            editor.AddToClassList("loan-half");
+            split.Add(editor);
+            card.Add(Desk.Text("可用额度（元）", "section"));
+            var balanceLabel = Desk.Text(room.ToYuanString(), "mono");
+            balanceLabel.AddToClassList("loan-amount");
+            card.Add(balanceLabel);
+            card.Add(Note("信用 " + sim.Career.Credit + "     总限额 " + limit.ToYuanString()));
             card.Add(Kv("已用额度（含利息）", comeback.LoanDebt.ToYuanString() + " 元"));
             card.Add(Kv("日利率", Percent(terms.DailyBps)));
             int days = comeback.LoanDebt.Units == 0 ? terms.Days : comeback.LoanDaysLeft;
@@ -267,7 +278,8 @@ namespace StockSim.Unity
             card.Add(Note("收盘按未还余额计息。追加借款沿用原到期日。到期自动从可用现金扣款，逾期信用降至 D。"));
             var field = new TextField { value = "1000", isDelayed = false };
             field.AddToClassList("bare-field");
-            var row = Desk.Box("row");
+            field.AddToClassList("number-input");
+            var row = Desk.Box("dialog-actions");
             var termsText = Desk.Text("", "hint");
             var confirm = Desk.Action("核对账单", () =>
             {
@@ -279,8 +291,10 @@ namespace StockSim.Unity
                     panel.Add(Desk.Text("本次模拟借款 " + Money.FromYuan(amount).ToYuanString() + " 元"));
                     panel.Add(Desk.Text(termsText.text, "section"));
                     panel.Add(Desk.Text("按日复利。提前还款后按剩余余额计息。仅影响游戏内账户。", "hint"));
-                    panel.Add(Desk.Action("确认借入", () => { close(); run(new BorrowCommand(Money.FromYuan(amount).Units)); }, "primary"));
-                    panel.Add(Desk.Action("返回", close));
+                    var actions = Desk.Box("dialog-actions");
+                    actions.Add(Desk.Action("返回", close));
+                    actions.Add(Desk.Action("确认借入", () => { close(); run(new BorrowCommand(Money.FromYuan(amount).Units)); }, "primary"));
+                    panel.Add(actions);
                     return panel;
                 });
             });
@@ -298,16 +312,17 @@ namespace StockSim.Unity
                     " 元，到期预计应还 " + Money.FromUnits(due).ToYuanString() + " 元。";
             }
             field.RegisterValueChangedCallback(_ => Quote());
-            card.Add(Desk.Text("借款金额（元）", "section"));
-            card.Add(field);
-            card.Add(termsText);
+            editor.Add(Desk.Text("借款金额（元）", "section"));
+            editor.Add(field);
+            editor.Add(termsText);
             Quote();
-            row.Add(confirm);
+            confirm.AddToClassList("primary");
             var repay = Desk.Action("用可用现金还款", () => run(new RepayLoanCommand()));
             repay.SetEnabled(comeback.LoanDebt.Units > 0);
             row.Add(repay);
-            card.Add(row);
-            return card;
+            row.Add(confirm);
+            editor.Add(row);
+            return split;
         }
 
         static VisualElement Contest(GameSimulation sim, Action<ICommand> run)
@@ -402,7 +417,8 @@ namespace StockSim.Unity
         {
             var card = new VisualElement();
             card.AddToClassList("card");
-            card.style.maxWidth = 1060;
+            // [任务 12] 页面统一控制列宽，避免选项卡下方出现窄列。
+            card.style.width = Length.Percent(100);
             var head = new Label(title);
             head.AddToClassList("card-title");
             card.Add(head);

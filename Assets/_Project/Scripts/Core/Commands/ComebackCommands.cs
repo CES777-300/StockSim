@@ -4,17 +4,26 @@ namespace StockSim.Core
     {
         public readonly string JobId;
         public readonly int Score;
+
+        /// <summary>执勤小游戏里真实挣到的钱（1/10000 元）。跑单飘字不再是表演，送多少真得多少。</summary>
+        public readonly long IncomeUnits;
         readonly int[] _misprints;
         public System.Collections.Generic.IReadOnlyList<int> Misprints => _misprints ?? System.Array.Empty<int>();
 
         public ShiftCommand(string jobId, int score, params int[] misprints)
+            : this(jobId, score, 0L, misprints)
+        {
+        }
+
+        public ShiftCommand(string jobId, int score, long incomeUnits, params int[] misprints)
         {
             JobId = jobId;
             Score = score;
+            IncomeUnits = incomeUnits;
             _misprints = misprints == null ? System.Array.Empty<int>() : (int[])misprints.Clone();
         }
 
-        public CommandResult Apply(GameSimulation simulation) => simulation.FinishShift(JobId, Score, _misprints);
+        public CommandResult Apply(GameSimulation simulation) => simulation.FinishShift(JobId, Score, IncomeUnits, _misprints);
     }
 
     public sealed class TakeJobCommand : ICommand

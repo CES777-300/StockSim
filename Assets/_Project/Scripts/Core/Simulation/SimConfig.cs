@@ -265,6 +265,9 @@ namespace StockSim.Core
             rules.Leverage = exchange.Has("leverage") ? exchange.Require("leverage").AsInt() : 1;
             if (rules.Leverage < 1)
                 rules.Leverage = 1;
+            rules.MaxLeverage = exchange.Has("maxLeverage") ? exchange.Require("maxLeverage").AsInt() : 0;
+            if (rules.MaxLeverage > 0 && rules.MaxLeverage < rules.Leverage)
+                rules.MaxLeverage = rules.Leverage;
             rules.CanRoll = exchange.Has("canRoll") && exchange.Require("canRoll").AsBool();
             rules.CircuitBreakerBps = exchange.Has("circuitBreakerBps") ? exchange.Require("circuitBreakerBps").AsInt() : 0;
             JsonValue sessions = exchange.Require("sessions");

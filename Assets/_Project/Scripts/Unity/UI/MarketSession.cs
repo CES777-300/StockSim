@@ -35,6 +35,8 @@ namespace StockSim.Unity
         string _browseExchange = "dongfang";
         string _openSector = "";
         int _speed;
+        // 暂停前跑在几档。空格恢复时回到这一档，而不是失忆成 1x。
+        int _speedBeforePause = 1;
         float _accumulator;
         bool _minuteChart = true;
         bool _debug;
@@ -137,6 +139,7 @@ namespace StockSim.Unity
                 ? Path.Combine(Application.dataPath, "_Project", "Data")
                 : Path.Combine(Application.streamingAssetsPath, "StockSim");
             SimConfig config = SimConfig.Load(dir);
+            _chapters = config.Chapters;
             string helpPath = Path.Combine(dir, "help.json");
             _help = File.Exists(helpPath) ? HelpBook.Read(JsonValue.ReadFile(helpPath)) : HelpBook.Empty();
             string difficulty = string.IsNullOrEmpty(SessionLaunch.Difficulty)
@@ -212,6 +215,20 @@ namespace StockSim.Unity
             _queue = new CommandQueue();
             _root = document.rootVisualElement;
             _ui = new MarketView(_root);
+            // [任务 06b] 从实际报道对象回读原文，不清空收件箱，也不改变选中的品种。
+            _ui.Chart.StoryClicked += item =>
+            {
+                if (item == null || _ui.DialogOpen) return;
+                Desk.Modal(_root, close =>
+                {
+                    var paper = Desk.Box("story-reader");
+                    paper.Add(NewsPage.Article(_sim, item, item.IsSocial, Skills.Level(_sim.SkillLevels, Skills.Feel)));
+                    var actions = Desk.Box("dialog-actions");
+                    actions.Add(Desk.Action("返回图表", close));
+                    paper.Add(actions);
+                    return paper;
+                });
+            };
             _ui.Bank.Transact = RunBank;
             _ui.OutlookClicked += () => { _shell = Shell.Outlook; Refresh(true); };
             _ui.TaskClicked += OpenTasks;
@@ -264,13 +281,49 @@ namespace StockSim.Unity
                 _ui.SetOrderMode(OrderType.TakeProfit);
                 Refresh(false);
             };
-            _ui.LeverageSelected += lev =>
+            Action<string, int> stance = (archetype, value) =>
             {
-                _queue.Enqueue(new SetLeverageCommand(lev));
+                _queue.Enqueue(new StoryStanceCommand(archetype, value));
                 CommandResult res = _queue.Drain(_sim);
                 LastMessage = res.Message;
                 if (!res.Ok) SoundDesk.PlayError();
                 Refresh(false);
+            };
+            _ui.StoryStanceClicked += stance;
+            _ui.News.StoryStanceClicked += stance;
+            _ui.LeverageSelected += lev =>
+            {
+                void Apply()
+                {
+                    _queue.Enqueue(new SetLeverageCommand(lev));
+                    CommandResult res = _queue.Drain(_sim);
+                    LastMessage = res.Message;
+                    if (!res.Ok) SoundDesk.PlayError();
+                    Refresh(false);
+                }
+                if (lev >= 5 && lev != _sim.EffectiveLeverage(_sim.Rules))
+                {
+                    SoundDesk.PlayError();
+                    Desk.Modal(_root, close =>
+                    {
+                        var panel = Desk.Box("dialog");
+                        panel.style.width = 480;
+                        panel.Add(Desk.Text("高杠杆警告    /    " + lev + " 倍", "headline"));
+                        panel.Add(Desk.Text("盈亏按仓位计算，本金只承担保证金。价格波动对本金放大 " + lev + " 倍："
+                            + "\n· 反向波动 " + (100m / lev).ToString("0.#") + "% 即亏光保证金"
+                            + "\n· 触及维持线将被强制平仓，不给你犹豫的时间"
+                            + "\n· 跳空时亏损可能超过保证金并计入负债", "copy"));
+                        var row = Desk.Box("btn-row");
+                        row.Add(Desk.Action("取消", close));
+                        var send = Desk.Action("用 " + lev + " 倍", () => { close(); Apply(); }, "primary");
+                        send.name = "leverage-confirm";
+                        row.Add(send);
+                        panel.Add(row);
+                        return panel;
+                    });
+                    return;
+                }
+                Apply();
             };
             _ui.FlattenClicked += FlattenPosition;
             _ui.MinusClicked += () => StepQuantity(-_sim.Rules.LotSize);
@@ -281,6 +334,8 @@ namespace StockSim.Unity
             _ui.BuyClicked += () => Submit(Side.Buy);
             _ui.SellClicked += () => Submit(Side.Sell);
             _ui.ShortClicked += () => Submit(Side.Sell, true);
+            _ui.QuickSellClicked += QuickSell;
+            _ui.SideSubmitClicked += (side, shortSale) => Submit(side, shortSale);
             _ui.RollClicked += () =>
             {
                 _queue.Enqueue(new RollContractCommand());
@@ -456,8 +511,6 @@ namespace StockSim.Unity
         }
 
         float _nextListRefresh;
-        bool _pendingListRefresh;
-
         void Update()
         {
             if (_sim == null || _ui == null)
@@ -478,14 +531,15 @@ namespace StockSim.Unity
             {
                 if (_shell == Shell.Stock && _ui.MaxChart && Input.GetKeyDown(KeyCode.Escape))
                     _ui.RestoreChart();
-                else if (_shell == Shell.Stock && !_ui.MaxChart && Input.GetKeyDown(_prefs.BuyKey))
+                // [任务 05] 解除放大看图模式时对 B/S/X 下单撤单热键的禁用限制
+                else if (_shell == Shell.Stock && Input.GetKeyDown(_prefs.BuyKey))
                     Submit(Side.Buy);
-                else if (_shell == Shell.Stock && !_ui.MaxChart && Input.GetKeyDown(_prefs.SellKey))
+                else if (_shell == Shell.Stock && Input.GetKeyDown(_prefs.SellKey))
                     Submit(Side.Sell);
-                else if (_shell == Shell.Stock && !_ui.MaxChart && Input.GetKeyDown(_prefs.CancelKey))
+                else if (_shell == Shell.Stock && Input.GetKeyDown(_prefs.CancelKey))
                     CancelNewest();
                 else if (Input.GetKeyDown(_prefs.PauseKey))
-                    SetSpeed(_speed == 0 ? 1 : 0);
+                    SetSpeed(_speed == 0 ? _speedBeforePause : 0);
                 else if (Input.GetKeyDown(_prefs.NextEventKey))
                     SkipToNextEvent();
                 else if (Input.GetKeyDown(_prefs.NextOpenKey))
@@ -531,15 +585,16 @@ namespace StockSim.Unity
                 AutoSave();
             }
             bool structural = _paintedBars != _sim.TodayMinutes.Count || _paintedPhase != _sim.Phase;
-            // Rebuilding a table between pointer-down and pointer-up drops the click at 16x.
             bool listing = _shell == Shell.Market || _shell == Shell.Sector || _shell == Shell.Watch || _shell == Shell.News;
-            if (listing && _sim.Phase == SessionPhase.Trading && (structural || _pendingListRefresh))
+            // 列表页纯节流，0.25s 一次结构刷新。行情行已对象池化，按钮实例不再被重建销毁，
+            // 点击不丢，以前“按住鼠标冻结列表”的怪招就此退役。
+            if (listing && _sim.Phase == SessionPhase.Trading && structural)
             {
-                _pendingListRefresh = Input.GetMouseButton(0) || Time.unscaledTime < _nextListRefresh;
-                structural = !_pendingListRefresh;
-                if (structural) _nextListRefresh = Time.unscaledTime + 0.25f;
+                if (Time.unscaledTime < _nextListRefresh)
+                    structural = false;
+                else
+                    _nextListRefresh = Time.unscaledTime + 0.25f;
             }
-            else _pendingListRefresh = false;
             Refresh(structural);
         }
 
@@ -588,7 +643,8 @@ namespace StockSim.Unity
         {
             _ui.SetMarketMode(true);
             _ui.QuantityText = quantity.ToString();
-            return Submit(side);
+            // 程序化入口（测试、委托推进）不弹确认窗，确认只拦真人误触。
+            return Submit(side, confirm: false);
         }
 
         public void RunToReview() => Jump(PlayerJump.Close);
@@ -703,6 +759,8 @@ namespace StockSim.Unity
 
         int _progressDay = -1;
         bool _intro;
+        List<Scenario> _chapters;
+        bool _chapterRecorded;
 
         /// <summary>
         /// 每个新交易日记一次成长：经验、图鉴、破产博物馆、成就、结局。只在开局之后的交易日算。
@@ -756,6 +814,35 @@ namespace StockSim.Unity
                 SetSpeed(0);
             }
             _ui.Growth.Invalidate();
+            SaveProfile();
+        }
+
+        /// <summary>章节通关进档案：记录通关、结算跨局成就（编年史/题材通/大满贯）和「市场史官」结局。每个章节日结只记一次。</summary>
+        void RecordChapterClear()
+        {
+            if (_chapterRecorded || _sandbox != null || _sim.Chapter == null || !_sim.Finished || !_sim.ReachedTarget)
+                return;
+            _chapterRecorded = true;
+            _profile.ChaptersCleared.Add(_sim.Chapter.Id);
+            _profile.Xp += 100;
+            List<string> hits = Milestones.ChapterAchieved(_profile, _chapters);
+            if (hits.Count > 0)
+                SoundDesk.PlayFanfare();
+            for (int i = 0; i < hits.Count; i++)
+            {
+                _achievements.Unlock(hits[i]);
+                _profile.Xp += 30;
+                LastMessage = "解锁成就：" + MilestoneName(_achievementText, hits[i]);
+            }
+            string ending = Milestones.Ending(_sim, _stats, _endingsThisRun, Milestones.AllChaptersCleared(_profile, _chapters));
+            if (ending != null)
+            {
+                _endingsThisRun.Add(ending);
+                _profile.Endings.Add(ending);
+                _profile.Xp += 300;
+                _ending = ending;
+                SetSpeed(0);
+            }
             SaveProfile();
         }
 
@@ -854,8 +941,8 @@ namespace StockSim.Unity
         }
 
         /// <summary>
-        /// 外卖骑手「开始执勤」：打开 2D 跑单小游戏。跑单期间行情暂停；结束后把成绩以
-        /// ShiftCommand("rider", score) 交给 Core，走原有的满意度/奖金/解聘结算。
+        /// 外卖骑手「开始执勤」：打开 2D 跑单小游戏。跑单期间行情暂停；结束后把成绩与实收以
+        /// ShiftCommand("rider", score, incomeUnits) 交给 Core，跑单飘字是真钱，收盘结算到账。
         /// </summary>
         public bool OpenRiderDuty()
         {
@@ -914,7 +1001,7 @@ namespace StockSim.Unity
         {
             if (_arcade == null || _sim == null)
                 return;
-            CommandResult settled = RunBank(new ShiftCommand("rider", result.Score));
+            CommandResult settled = RunBank(new ShiftCommand("rider", result.Score, result.IncomeUnits));
             _ui.Career.Invalidate();
             _arcade.ShowReport(settled.Message);
             LastMessage = settled.Message;
@@ -1009,7 +1096,7 @@ namespace StockSim.Unity
             Refresh(true);
         }
 
-        CommandResult Submit(Side side, bool shortSale = false)
+        CommandResult Submit(Side side, bool shortSale = false, bool confirm = true)
         {
             if (!int.TryParse(_ui.QuantityText, out int quantity))
             {
@@ -1047,6 +1134,43 @@ namespace StockSim.Unity
                 return CommandResult.Fail(LastMessage);
             }
 
+            if (confirm && _prefs.ConfirmOrders)
+            {
+                ConfirmOrder(side, shortSale, quantity, limitUnits);
+                return CommandResult.Success("等待确认");
+            }
+            return ExecuteOrder(side, shortSale, quantity, limitUnits);
+        }
+
+        // 下单前的最后一道人工闸门：把方向、数量、价格和估算金额摆出来，确认才进撮合队列。
+        void ConfirmOrder(Side side, bool shortSale, int quantity, long limitUnits)
+        {
+            string action = shortSale ? "卖出开空" : side == Side.Buy ? "买入" : "卖出";
+            Money last = _sim.Market.Prices.Last;
+            Money price = _ui.IsMarket ? last : Money.FromUnits(limitUnits);
+            string mode = _ui.IsMarket ? "市价" : "限价 " + price.ToYuanString() + " 元";
+            Money amount = Money.FromUnits(price.Units * quantity);
+            Desk.Modal(_root, close =>
+            {
+                var panel = Desk.Box("dialog");
+                panel.style.width = 480;
+                panel.Add(Desk.Text("委托确认", "headline"));
+                panel.Add(Desk.Text(action + "  " + _sim.Company.Name + "  " + _sim.ActiveTicker
+                    + "\n数量  " + quantity + " 股      " + mode
+                    + "\n约 " + amount.ToYuanString() + " 元" + (_ui.IsMarket ? "（按现价估算，以实际成交为准）" : ""), "copy"));
+                // [任务 09c] 委托确认弹窗按钮紧凑右对齐
+                var row = Desk.Box("dialog-actions");
+                row.Add(Desk.Action("返回", close));
+                var send = Desk.Action("确认下单", () => { close(); ExecuteOrder(side, shortSale, quantity, limitUnits); }, "primary");
+                send.name = "order-confirm-submit";
+                row.Add(send);
+                panel.Add(row);
+                return panel;
+            });
+        }
+
+        CommandResult ExecuteOrder(Side side, bool shortSale, int quantity, long limitUnits)
+        {
             int before = _sim.TodayFills.Count;
             var command = new PlaceOrderCommand(side, _ui.OrderMode, quantity, limitUnits);
             _queue.Enqueue(command);
@@ -1077,6 +1201,35 @@ namespace StockSim.Unity
             return result;
         }
 
+        /// <summary>持仓行「卖出」：切到该品种、市价、填入全部可卖数量，走正常下单确认。</summary>
+        void QuickSell(string ticker)
+        {
+            if (ticker != _sim.ActiveTicker)
+            {
+                _queue.Enqueue(new SwitchStockCommand(ticker));
+                CommandResult switched = _queue.Drain(_sim);
+                if (!switched.Ok)
+                {
+                    LastMessage = switched.Message;
+                    SoundDesk.PlayError();
+                    Refresh(true);
+                    return;
+                }
+                _priceSeeded = false;
+            }
+            var pos = _sim.PositionSnapshot(ticker);
+            if (pos.AvailableToSell <= 0)
+            {
+                LastMessage = ticker + " 当前没有可卖数量（当日买入次日才可卖）";
+                SoundDesk.PlayError();
+                Refresh(true);
+                return;
+            }
+            _ui.SetMarketMode(true);
+            _ui.QuantityText = pos.AvailableToSell.ToString();
+            Submit(Side.Sell);
+        }
+
         void FlattenPosition()
         {
             var pos = _sim.Account.Position;
@@ -1096,6 +1249,32 @@ namespace StockSim.Unity
                 Refresh(false);
                 return;
             }
+            if (_prefs.ConfirmOrders)
+            {
+                Money estimate = Money.FromUnits(_sim.Market.Prices.Last.Units * qty);
+                Desk.Modal(_root, close =>
+                {
+                    var panel = Desk.Box("dialog");
+                    panel.style.width = 480;
+                    panel.Add(Desk.Text("一键平仓确认", "headline"));
+                    panel.Add(Desk.Text((closeSide == Side.Sell ? "卖出" : "买回") + "  " + _sim.Company.Name + "  "
+                        + _sim.ActiveTicker + "\n数量  " + qty + " 股      市价"
+                        + "\n约 " + estimate.ToYuanString() + " 元（按现价估算，以实际成交为准）", "copy"));
+                    var row = Desk.Box("btn-row");
+                    row.Add(Desk.Action("返回", close));
+                    var send = Desk.Action("确认平仓", () => { close(); FlattenNow(closeSide, qty); }, "primary");
+                    send.name = "order-confirm-submit";
+                    row.Add(send);
+                    panel.Add(row);
+                    return panel;
+                });
+                return;
+            }
+            FlattenNow(closeSide, qty);
+        }
+
+        void FlattenNow(Side closeSide, int qty)
+        {
             _queue.Enqueue(new PlaceOrderCommand(closeSide, OrderType.Market, qty, 0));
             CommandResult res = _queue.Drain(_sim);
             LastMessage = res.Message;
@@ -1384,6 +1563,10 @@ namespace StockSim.Unity
             _ui.SetStarred(_prefs.Watching(_sim.ActiveTicker));
         }
 
+        // 委托预览与公司卡都是每帧重算的贵操作（二分撮合模拟、StringBuilder 拼报告），
+        // 输入指纹没变就沿用上一帧的结果。
+        string _ticketKey = "", _companyKey = "", _companyCache = "";
+
         int MaxBuyShares()
         {
             int lot = Math.Max(1, _sim.Rules.LotSize);
@@ -1424,7 +1607,22 @@ namespace StockSim.Unity
                 if (price > 0 && price <= long.MaxValue / qty / 1000)
                 {
                     Money amount = Money.FromUnits(price * qty);
-                    text += "\n预计买入金额  " + amount.ToYuanString() + "    费用  " + _sim.TradeFee(amount, Side.Buy).ToYuanString();
+                    Money fee = _sim.TradeFee(amount, Side.Buy);
+                    text += "\n预计买入金额  " + amount.ToYuanString() + "    费用  " + fee.ToYuanString();
+                    // Polymarket 式回报预览：下单前看到这一笔的盈亏弹性。
+                    Money swing = Money.FromUnits(amount.Units / 10);
+                    text += "\n涨 10% 约 +" + swing.ToYuanString() + "    跌 10% 约 −" + swing.ToYuanString();
+                    if (position.AvailableToSell > 0)
+                    {
+                        int sellQty = Math.Min(qty, position.AvailableToSell);
+                        long sellPrice = _sim.QuoteFill(Side.Sell, sellQty).Units;
+                        if (sellPrice > 0 && sellPrice <= long.MaxValue / sellQty / 1000)
+                        {
+                            Money proceeds = Money.FromUnits(sellPrice * sellQty);
+                            text += "\n若卖出 " + sellQty + " 股约回笼  " + proceeds.ToYuanString()
+                                + "    费用  " + _sim.TradeFee(proceeds, Side.Sell).ToYuanString();
+                        }
+                    }
                 }
                 else text += "\n委托金额超出范围";
             }
@@ -1544,6 +1742,8 @@ namespace StockSim.Unity
             }
             if (speed > 1 && _prefs.ForceEventSpeed && _sim.ShouldForceNormalSpeed)
                 speed = 1;
+            if (speed > 0)
+                _speedBeforePause = speed;
             _speed = speed;
             Refresh(false);
         }
@@ -1599,7 +1799,18 @@ namespace StockSim.Unity
             }
             _ui.SetRegime(regime, urgentRegime);
 
-            if (_shell == Shell.Stock) PreviewTicket(position);
+            if (_shell == Shell.Stock)
+            {
+                string ticketKey = _sim.ActiveTicker + "|" + last.Units + "|" + _sim.Account.Spendable.Units
+                    + "|" + _ui.QuantityText + "|" + _ui.LimitText + "|" + _ui.IsMarket
+                    + "|" + position.Quantity + "|" + position.AvailableToSell
+                    + "|" + _sim.TodayMinutes.Count + "|" + _sim.TodayFills.Count + "|" + _sim.OpenOrders.Count;
+                if (ticketKey != _ticketKey)
+                {
+                    _ticketKey = ticketKey;
+                    PreviewTicket(position);
+                }
+            }
             CheckBriefing();
             int displayedSpeed = PausedByPage ? 0 : _speed;
             _ui.SetSpeed(displayedSpeed, _prefs.ForceEventSpeed && _sim.ShouldForceNormalSpeed && displayedSpeed > 1);
@@ -1625,7 +1836,14 @@ namespace StockSim.Unity
             _ui.SetReport(_sim.ActiveEarnings);
             CareerText = CareerLine();
             bool canResearch = active != null && _sim.Clock.TradingDayIndex - active.ResearchDay >= _sim.EffectiveResearchCooldown;
-            _ui.SetCompany(CompanyText(active), "调研（" + _sim.ResearchFee.ToYuanString() + " 元）", canResearch);
+            string companyKey = active == null ? "" : active.Ticker + "|" + active.ResearchDay + "|"
+                + position.Quantity + "|" + last.Units + "|" + equity.Units + "|" + canResearch;
+            if (companyKey != _companyKey)
+            {
+                _companyKey = companyKey;
+                _companyCache = CompanyText(active);
+            }
+            _ui.SetCompany(_companyCache, "调研（" + _sim.ResearchFee.ToYuanString() + " 元）", canResearch);
             _ui.SetCareer(CareerText);
             if (_sim.Regulation != null)
                 _ui.SetAttention(_sim.Regulation.Attention, (_sim.Imprisoned ? "入狱" : _sim.Regulation.StageLabel) + ComplianceHint());
@@ -1659,6 +1877,7 @@ namespace StockSim.Unity
                     _reviewDay = _sim.RunDay;
                     _reviewCommands = _sim.CommandLog.Count;
                     _reviewSummary = DailyReport();
+                    RecordChapterClear();
                     AutoSave();
                 }
                 _ui.SetReview(_hiddenReviewDay != _sim.RunDay || _sim.Finished, _reviewSummary, _sim.Finished);
@@ -1708,7 +1927,8 @@ namespace StockSim.Unity
                 related = item;
                 markers.Add(new ChartMarker {
                     Key = _minuteChart ? MarkerKey(item.MinuteOfDay) : item.TradingDayIndex,
-                    Headline = item.Headline
+                    // [任务 06b] 同一时刻可能有多条报道，不能只靠标题找回原文。
+                    Story = item, Headline = item.Headline
                 });
             }
             _ui.SetRelated(related);
@@ -1718,6 +1938,8 @@ namespace StockSim.Unity
             int window = Mathf.Clamp(slots, 6, available);
             _ui.ChartCaption(series);
             _ui.Chart.SetWindow(window, _prefs.ShowPrevClose);
+            // [任务 06a] 传入当前交易日历，确保日 K 横轴显示真实 MM-dd 日期
+            _ui.Chart.SetReferenceClock(_sim.Clock.TradingDayIndex, _sim.Clock.Date);
             _ui.Chart.SetSeries(series, markers, _minuteChart, prev.Units, last.Units);
             CheckPriceAlert(last);
         }

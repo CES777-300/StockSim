@@ -210,7 +210,7 @@ namespace StockSim.Core
                         {
                             // 撬板开板，立刻按当前可成交价卖出逃生！
                             Release(sim, order);
-                            CommandResult escaped = FillNow(sim, Side.Sell, order.Quantity, sim.QuoteFill(Side.Sell, order.Quantity));
+                            CommandResult escaped = FillNow(sim, Side.Sell, order.Quantity, sim.QuoteFill(Side.Sell, order.Quantity), order);
                             if (!escaped.Ok)
                             {
                                 RestoreReservation(sim, order);
@@ -225,7 +225,7 @@ namespace StockSim.Core
                         rooms[ticker] = room - order.Quantity;
                         Release(sim, order);
                         Money sealPrice = sellQueue ? sim.Market.Prices.LimitDownPrice : sim.Market.Prices.LimitUpPrice;
-                        CommandResult queued = FillNow(sim, order.Side, order.Quantity, sealPrice);
+                        CommandResult queued = FillNow(sim, order.Side, order.Quantity, sealPrice, order);
                         if (!queued.Ok)
                         {
                             RestoreReservation(sim, order);
@@ -251,7 +251,7 @@ namespace StockSim.Core
                             return;
                         Release(sim, order);
                         Money execPrice = sim.QuoteFill(order.Side, order.Quantity);
-                        CommandResult condResult = FillNow(sim, order.Side, order.Quantity, execPrice);
+                        CommandResult condResult = FillNow(sim, order.Side, order.Quantity, execPrice, order);
                         if (!condResult.Ok)
                         {
                             RestoreReservation(sim, order);
@@ -272,7 +272,7 @@ namespace StockSim.Core
 
                     Money fillAt = closedThrough ? executable : order.LimitPrice;
                     Release(sim, order);
-                    CommandResult result = FillNow(sim, order.Side, order.Quantity, fillAt);
+                    CommandResult result = FillNow(sim, order.Side, order.Quantity, fillAt, order);
                     if (!result.Ok)
                     {
                         RestoreReservation(sim, order);
@@ -339,7 +339,7 @@ namespace StockSim.Core
             book.Engine.Prices.Nudge((int)(gapTicks / 2));
         }
 
-        CommandResult FillNow(GameSimulation sim, Side side, int quantity, Money price)
+        CommandResult FillNow(GameSimulation sim, Side side, int quantity, Money price, Order origin = null)
         {
             int previousQuantity = sim.Account.Position.Quantity;
             long previousCost = sim.Account.Position.CostUnits;
@@ -415,8 +415,8 @@ namespace StockSim.Core
                 }
             }
 
-            // 真实消耗当前持久化撮合盘口上的对手挂单深度
-            sim.EnsureLiveOrderBook().MatchMarket(side, quantity);
+            // 真实消耗当前持久化撮合盘口上的对手挂单深度，被打掉的流动性按分钟缓慢回填
+            sim.ConsumeBookLiquidity(side, quantity);
 
             _todayFills.Add(new Fill
             {
@@ -424,6 +424,8 @@ namespace StockSim.Core
                 Id = _nextFillId++,
                 TradingDayIndex = sim.Clock.TradingDayIndex,
                 MinuteOfDay = sim.Clock.MinuteOfDay,
+                PlacedDay = origin != null ? origin.TradingDayIndex : sim.Clock.TradingDayIndex,
+                PlacedMinute = origin != null ? origin.MinuteOfDay : sim.Clock.MinuteOfDay,
                 Side = side,
                 Quantity = quantity,
                 Price = price,

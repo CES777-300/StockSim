@@ -43,6 +43,7 @@ namespace StockSim.Core
                 return CommandResult.Fail("调研费不够（" + fee.ToYuanString() + " 元）");
 
             Account.Cash -= fee;
+            _researchPaidUnits += fee.Units;
             book.ResearchDay = _day;
             var random = new PcgRandom(book.Seed ^ (ulong)(_day + 3) * 0x94D049BB133111EBUL);
             int error = ResearchErrorBps;
@@ -105,16 +106,13 @@ namespace StockSim.Core
             // 调研只提供核验路径。旧存档保留当时的采访记录。
             if (Investigation && !string.IsNullOrEmpty(CaseCompany) && book.Name == CaseCompany && Clues.Count >= 1 && Clues.Count < 4)
             {
-                if (CampaignV3)
-                    note.CaseLead = "【" + CaseTitle + "】" + CaseGuide;
-                else
-                {
-                    bool accurate = random.Range(0, 100) < 70 + _researchLevel * 9;
-                    bool hintTrue = accurate ? _trueBid : !_trueBid;
-                    note.CaseLead = hintTrue
-                        ? "【独家暗访】知情中介透露：相关正式文本已进入签章复核流程，真实落地概率偏高。"
-                        : "【独家暗访】知情中介透露：传闻关键附件存在拼接痕迹，实质签约推进停滞。";
-                }
+                // 花了钱的暗访要有牙齿：70% + 等级加成的概率给出真实的方向暗示，章节战役与生涯线同等待遇。
+                bool accurate = random.Range(0, 100) < 70 + _researchLevel * (CampaignV3 ? 13 : 9);
+                bool hintTrue = accurate ? _trueBid : !_trueBid;
+                string lead = hintTrue
+                    ? "【独家暗访】知情中介透露：相关正式文本已进入签章复核流程，真实落地概率偏高。"
+                    : "【独家暗访】知情中介透露：传闻关键附件存在拼接痕迹，实质签约推进停滞。";
+                note.CaseLead = CampaignV3 ? "【" + CaseTitle + "】" + CaseGuide + "\n" + lead : lead;
             }
 
             book.Research = note;

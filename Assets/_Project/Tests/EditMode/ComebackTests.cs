@@ -67,7 +67,8 @@ namespace StockSim.Tests
             }
             Assert.IsNull(sim.Comeback.Challenge);
             CollectionAssert.DoesNotContain(sim.Comeback.PassedFirms, "wuqiao_1", "没交易只领工资，不该通过考核");
-            Assert.AreEqual(own.Units + sim.Comeback.Earned.Units, sim.Equity().Units, "公司本金要全部退回，工资归自己");
+            long fee = sim.ComebackBook.FindFirm("wuqiao_1").Fee.Units;
+            Assert.AreEqual(own.Units - fee + sim.Comeback.Earned.Units, sim.Equity().Units, "公司本金要全部退回，工资归自己，考核费不退");
         }
 
         [Test]
@@ -136,6 +137,52 @@ namespace StockSim.Tests
             Assert.GreaterOrEqual(low, mid);
             Assert.GreaterOrEqual(mid, high);
             Assert.AreEqual(1, high);
+        }
+
+        [Test]
+        public void Shift_RiderIncomeLandsInAccount()
+        {
+            GameSimulation sim = Start();
+            Assert.IsTrue(Run(sim, new TakeJobCommand("rider")).Ok);
+            long income = Money.FromYuan(10).Units + 5000L; // 10.5 元跑单实收
+            Money cashBefore = sim.Account.Cash;
+            CommandResult shift = Run(sim, new ShiftCommand("rider", 70, income));
+            Assert.IsTrue(shift.Ok, shift.Message);
+            StringAssert.Contains("跑单实收", sim.Comeback.ShiftReport);
+            long bonus = sim.Comeback.ShiftBonus.Units;
+            Assert.GreaterOrEqual(bonus, income, "绩效之外还要把跑单实收记进班次收入");
+            sim.RunToReview();
+            Assert.AreEqual(cashBefore.Units + sim.Comeback.Job.Wage.Units + bonus, sim.Account.Cash.Units,
+                "收盘后底薪+绩效+跑单实收要一起到账");
+        }
+
+        [Test]
+        public void Shift_IncomeIsCappedAgainstForgedCommands()
+        {
+            GameSimulation sim = Start();
+            Assert.IsTrue(Run(sim, new TakeJobCommand("rider")).Ok);
+            // 伪造命令报一亿，封顶在底薪两倍以内。
+            CommandResult shift = Run(sim, new ShiftCommand("rider", 70, 100_000_000_000L));
+            Assert.IsTrue(shift.Ok, shift.Message);
+            Assert.LessOrEqual(sim.Comeback.ShiftBonus.Units, sim.Comeback.Job.Wage.Units * 3L);
+        }
+
+        [Test]
+        public void ShiftCodec_RoundTripsIncomeAndReadsOldSaves()
+        {
+            var entry = new RecordedCommand { Day = 0, Minute = 600, Command = new ShiftCommand("rider", 88, 1234567L, 3, 2, 1) };
+            string encoded = CommandCodec.Encode(entry);
+            StringAssert.Contains("i1234567", encoded);
+            var shift = (ShiftCommand)CommandCodec.Decode(JsonValue.Parse(encoded)).Command;
+            Assert.AreEqual(1234567L, shift.IncomeUnits);
+            Assert.AreEqual(3, shift.Misprints.Count);
+            Assert.AreEqual(3, shift.Misprints[0]);
+
+            // 旧存档：没有收入段，校样直接从第三个参数开始。
+            const string oldJson = "{\"d\":0,\"m\":600,\"c\":true,\"t\":\"shift\",\"a\":[\"rider\",\"88\",\"3\",\"2\",\"1\"]}";
+            var oldShift = (ShiftCommand)CommandCodec.Decode(JsonValue.Parse(oldJson)).Command;
+            Assert.AreEqual(0L, oldShift.IncomeUnits);
+            Assert.AreEqual(3, oldShift.Misprints.Count);
         }
 
         static GameSimulation Start()

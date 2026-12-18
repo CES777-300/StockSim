@@ -12,6 +12,10 @@ namespace StockSim.Unity
         readonly Action _close;
         readonly VisualElement _dialog = Desk.Box("dialog");
         readonly VisualElement _stage = new VisualElement();
+        // [任务 09c] 提交和返回常驻滚动区之外，始终只有当前步骤的主操作。
+        readonly VisualElement _actions = Desk.Box("duty-actions");
+        readonly Label _hint = Desk.Text("", "duty-actions-hint");
+        Button _primary;
         readonly Label _step = Desk.Text("", "eyebrow");
         readonly string _job;
         readonly PropFirm _exam;
@@ -32,9 +36,12 @@ namespace StockSim.Unity
             _exam = exam;
             _job = exam == null ? sim.Comeback.Job.Id : "exam";
             _random = new PcgRandom(MarketBooks.MixSeed(sim.Seed, _job) ^ (ulong)sim.Clock.TradingDayIndex);
-            _dialog.style.width = IsDeskShift ? 1200 : 980;
+            // [任务 09c] 值班、笔试和简版配送共用弹窗，按内容设定宽度。
+            _dialog.style.width = IsDeskShift ? 1200 : 840;
             _dialog.style.maxWidth = Length.Percent(96);
             _dialog.AddToClassList("shift-desk");
+            var style = Resources.Load<StyleSheet>("Shifts");
+            if (style != null) _dialog.styleSheets.Add(style);
             for (int i = _deck.Length - 1; i > 0; i--)
             {
                 int j = _random.Range(0, i+1);
@@ -44,8 +51,6 @@ namespace StockSim.Unity
             }
             if (IsDeskShift)
             {
-                var style = Resources.Load<StyleSheet>("Shifts");
-                if (style != null) _dialog.styleSheets.Add(style);
                 BuildStation();
             }
             else
@@ -53,22 +58,38 @@ namespace StockSim.Unity
                 _dialog.Add(_step);
                 _dialog.Add(Desk.Text(exam != null ? exam.Name + "    /    笔试" : sim.Comeback.Job.Name, "headline"));
             }
-            ProgressLine();
+            // [任务 09c] 骑行练习按步数计，不显示五轮答题进度。
+            if (_job != "rider") ProgressLine();
             var scroll = new ScrollView { name = "shift-scroll" };
             scroll.style.maxHeight = IsDeskShift ? 672 : 592;
             scroll.Add(_stage);
             _dialog.Add(scroll);
             var back = Desk.Action("返回生涯", close);
             back.name = "leave-shift";
-            _dialog.Add(back);
+            back.tooltip = "Esc 返回生涯";
+            _hint.text = _exam != null ? "每题 20 分，答对 4 题通过" :
+                _job == "rider" ? "取餐后依次完成两次送达" : "完成全部 5 项后结算本班";
+            _actions.Add(_hint);
+            _actions.Add(back);
+            _dialog.Add(_actions);
             if (_job == "rider") Rider();
             else Question();
+        }
+
+        // [任务 09c] 每次换题先移除上一轮操作，避免重复提交。
+        void SetAction(Button action)
+        {
+            _primary?.RemoveFromHierarchy();
+            _primary = action;
+            if (action != null) _actions.Add(action);
         }
 
         void Finish(int score)
         {
             _stage.Clear();
+            SetAction(null);
             _step.text = "本次得分     " + score + " / 100";
+            _hint.text = _exam != null ? "笔试结束" : "本班已结算";
             if (_exam != null)
             {
                 if (score < 80)
@@ -77,7 +98,8 @@ namespace StockSim.Unity
                     return;
                 }
                 _stage.Add(Desk.Text("笔试通过。进入实操时扣除 " + _exam.Fee.ToYuanString() + " 元考核费。"));
-                _stage.Add(Desk.Action("确认进入实操", () => { _close(); _run(new StartChallengeCommand(_exam.Id)); }, "primary"));
+                // [任务 09c] 费用保留在题面，确认进入实操放在底栏。
+                SetAction(Desk.Action("确认进入实操", () => { _close(); _run(new StartChallengeCommand(_exam.Id)); }, "primary"));
                 return;
             }
             _run(new ShiftCommand(_job, score, _misprints.ToArray()));
@@ -88,6 +110,8 @@ namespace StockSim.Unity
         {
             if (_round == Rounds) { Finish(_right * 20); return; }
             _stage.Clear();
+            // [任务 09c] 交卷前清空上个题目的继续按钮。
+            SetAction(null);
             ShowProgress();
             _dialog.Q<ScrollView>("shift-scroll").scrollOffset = Vector2.zero;
             _step.text = (_exam != null ? "答对 4 题通过" : "执勤中") + "       " + (_round + 1) + " / 5        正确 " + _right;
@@ -126,6 +150,8 @@ namespace StockSim.Unity
                 var mark = _progress[i];
                 mark.EnableInClassList("live", i == _round);
                 mark.EnableInClassList("cleared", i < _round && _record[i]);
+                // [任务 09c] 状态不仅靠颜色区分，保留通过和复核文字。
+                mark.EnableInClassList("missed", i < _round && !_record[i]);
                 mark.text = "0" + (i+1) + (i < _round ? _record[i] ? "   通过" : "   失误" : "");
             }
         }
@@ -161,18 +187,24 @@ namespace StockSim.Unity
                 return;
             }
             slot.Add(Desk.Text((ok ? "通过    " : "复核    ") + feedback, "shift-result"));
-            slot.Add(Desk.Action("下一项", Question, "primary"));
+            // [任务 09c] 答案反馈不可滚出底部主操作。
+            SetAction(Desk.Action("下一题", Question, "primary"));
         }
 
         void Ask(string question, string[] answers, int correct, string reason)
         {
-            _stage.Add(Desk.Text(question, "section"));
+            // [任务 09c] 笔试题干和横排的短答卡分层，支持键盘聚焦。
+            _stage.Add(Desk.Text(question, "exam-question"));
             var choices = Desk.Box("choices");
+            choices.AddToClassList("exam-choices");
             _stage.Add(choices);
             for (int i = 0; i < answers.Length; i++)
             {
                 int chosen = i;
-                choices.Add(Desk.Action(answers[i], () => Score(chosen == correct, reason, choices)));
+                var answer = Desk.Action((char)('A'+i) + "    " + answers[i],
+                    () => Score(chosen == correct, reason, choices), "exam-answer");
+                answer.name = "exam-answer-" + i;
+                choices.Add(answer);
             }
         }
 

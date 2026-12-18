@@ -19,6 +19,10 @@ namespace StockSim.Unity
         public int DefaultLots = 1;
         public int CustomFractionBps = 2500;
         public bool ForceEventSpeed = true;
+        // 下单前弹确认窗。误触一次 B 键就是几万市值，默认开着。
+        public bool ConfirmOrders = true;
+        // 简洁交易布局：聚焦大价格、图表和下单卡片，盘口/持仓等高级数据收进折叠条。
+        public bool SimpleLayout = true;
         public bool MuteNews, PauseOnFill, PauseOnNews;
         public bool AutoResume = true;
         public int DefaultSpeed = 1;
@@ -55,6 +59,8 @@ namespace StockSim.Unity
             prefs.DefaultLots = Clamp(PlayerPrefs.GetInt(Prefix + "lots", 1), 1, 20);
             prefs.CustomFractionBps = Clamp(PlayerPrefs.GetInt(Prefix + "frac", 2500), 100, 10000);
             prefs.ForceEventSpeed = PlayerPrefs.GetInt(Prefix + "force1", 1) == 1;
+            prefs.ConfirmOrders = PlayerPrefs.GetInt(Prefix + "confirmOrder", 1) == 1;
+            prefs.SimpleLayout = PlayerPrefs.GetInt(Prefix + "simpleLayout", 1) == 1;
             prefs.PauseOnFill = PlayerPrefs.GetInt(Prefix + "pauseFill", 0) == 1;
             prefs.PauseOnNews = PlayerPrefs.GetInt(Prefix + "pauseNews", 0) == 1;
             prefs.MuteNews = PlayerPrefs.GetInt(Prefix + "muteNews", 0) == 1;
@@ -95,6 +101,8 @@ namespace StockSim.Unity
             PlayerPrefs.SetInt(Prefix + "lots", DefaultLots);
             PlayerPrefs.SetInt(Prefix + "frac", CustomFractionBps);
             PlayerPrefs.SetInt(Prefix + "force1", ForceEventSpeed ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "confirmOrder", ConfirmOrders ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "simpleLayout", SimpleLayout ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "pauseFill", PauseOnFill ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "pauseNews", PauseOnNews ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "muteNews", MuteNews ? 1 : 0);

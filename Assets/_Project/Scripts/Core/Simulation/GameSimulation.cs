@@ -23,6 +23,9 @@ namespace StockSim.Core
         Money _researchFee;
         int _researchErrorBps;
         int _researchLevel;
+        // 本章累计调研费与案件奖励发放标记。两者都能从命令日志重放重建，不进存档。
+        long _researchPaidUnits;
+        bool _caseRewardPaid;
         readonly Dictionary<string, int> _skills = new Dictionary<string, int>();
         public IReadOnlyDictionary<string, int> SkillLevels => _skills;
         readonly ComebackState _comeback = new ComebackState();
@@ -91,6 +94,8 @@ namespace StockSim.Core
         {
             if (rules == null)
                 return 1;
+            if (rules.MaxLeverage > 0)
+                return rules.MaxLeverage;
             if (rules.Leverage > 1)
                 return rules.Leverage;
             return rules.AllowShort ? 2 : 1;
@@ -438,6 +443,8 @@ namespace StockSim.Core
             Phase = SessionPhase.Review;
             _minute = _rules.ReviewMinute;
             _minuteCompleted = true;
+            if (Chapter != null && RunDay >= Chapter.Days)
+                ApplyCaseRewardIfDue();
         }
 
         bool RollToNextOpen()
@@ -571,6 +578,8 @@ namespace StockSim.Core
             string blocked;
             if (!_banking.CanTrade(_bankCatalog, next.Rules.Id, out blocked))
                 return CommandResult.Fail(blocked);
+            // 跨所换标的按时段序号接钟：全市场按同步的时段序号齐步推进，序号连续才能保证各所分钟流不错位。
+            // 前提是所有交易所的时段总长一致；所以 24 小时制交易所与这套时钟架构不兼容。
             int prevIndex = Phase == SessionPhase.Trading ? _rules.SessionIndex(_minute) : -1;
             SavePosition();
             Adopt(next);

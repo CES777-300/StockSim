@@ -157,6 +157,16 @@ namespace StockSim.Core
         public CommandResult Apply(GameSimulation simulation) => simulation.FileVerdict(Confirmed);
     }
 
+    /// <summary>给已发布的主线消息写下当日批注：1 看多 / 0 观望 / -1 看空。
+    /// 认真读过、判断证据不足而按兵不动，也是响应，不该被考勤机抹掉。</summary>
+    public sealed class StoryStanceCommand : ICommand
+    {
+        public readonly string ArchetypeId;
+        public readonly int Stance;
+        public StoryStanceCommand(string archetypeId, int stance) { ArchetypeId = archetypeId; Stance = stance; }
+        public CommandResult Apply(GameSimulation simulation) => simulation.MarkStoryStance(ArchetypeId, Stance);
+    }
+
     public sealed partial class GameSimulation
     {
         public Scenario Chapter { get; private set; }
@@ -326,6 +336,87 @@ namespace StockSim.Core
                 break;
             }
             Trades.Add(fill);
+        }
+
+        // 主线消息（story: 前缀的章节剧情事件）的响应记录：发布当日批注落在哪个交易日。
+        readonly Dictionary<string, int> _storyStanceDays = new Dictionary<string, int>();
+        readonly Dictionary<string, int> _storyStances = new Dictionary<string, int>();
+
+        /// <summary>玩家对某条主线消息的批注：1 看多 / 0 观望 / -1 看空；未批注返回 null。</summary>
+        public int? StoryStance(string archetypeId) =>
+            _storyStances.TryGetValue(archetypeId ?? "", out int stance) ? stance : (int?)null;
+
+        internal CommandResult MarkStoryStance(string archetypeId, int stance)
+        {
+            if (string.IsNullOrEmpty(archetypeId) || !archetypeId.StartsWith("story:", StringComparison.Ordinal) ||
+                stance < -1 || stance > 1)
+                return CommandResult.Fail("这条消息不支持批注");
+            bool published = false;
+            var tape = NewsTape;
+            for (int i = 0; i < tape.Count; i++)
+                if (tape[i].ArchetypeId == archetypeId) { published = true; break; }
+            if (!published)
+                return CommandResult.Fail("消息尚未发布，无法批注");
+            Note(new StoryStanceCommand(archetypeId, stance));
+            _storyStances[archetypeId] = stance;
+            _storyStanceDays[archetypeId] = _day;
+            return CommandResult.Success("已批注：" + (stance > 0 ? "看多" : stance < 0 ? "看空" : "观望"));
+        }
+
+        // 事件响应不再是一台考勤机。三种认真，任一即算响应：
+        // ① 消息发布后才下单并在当日成交（提前挂好、碰巧成交的限价单不算）；
+        // ② 当日对消息标的做付费调研；
+        // ③ 当日在消息下留下批注——读过、判断过、决定按兵不动，同样有游戏价值。
+        // 成交与调研记录可从命令日志重放，批注本身也是命令，无需额外存档。
+        // 已发布的消息从磁带取：日程表里的条目过了持续期会被清掉，磁带会留到章节结束。
+        int RespondedStoryEvents(List<string> pending)
+        {
+            int answered = 0;
+            string prefix = "story:" + Chapter.Id;
+            var tape = NewsTape;
+            for (int i = 0; i < tape.Count; i++)
+            {
+                NewsEvent story = tape[i];
+                if (story.ArchetypeId == null || !story.ArchetypeId.StartsWith(prefix, StringComparison.Ordinal))
+                    continue;
+                bool hit = _storyStanceDays.TryGetValue(story.ArchetypeId, out int stanceDay) &&
+                           stanceDay == story.TradingDayIndex;
+                Book issuer = FindBook(story.Ticker);
+                if (!hit)
+                    hit = issuer != null && issuer.ResearchDay == story.TradingDayIndex;
+                for (int t = 0; !hit && t < Trades.Count; t++)
+                {
+                    Fill fill = Trades[t];
+                    hit = fill.Ticker == story.Ticker && fill.TradingDayIndex == story.TradingDayIndex &&
+                          fill.MinuteOfDay >= story.MinuteOfDay &&
+                          (fill.PlacedDay > story.TradingDayIndex ||
+                           fill.PlacedDay == story.TradingDayIndex && fill.PlacedMinute >= story.MinuteOfDay);
+                }
+                if (hit) answered++;
+                else if (pending != null)
+                {
+                    string name = issuer?.Name ?? story.Ticker;
+                    int day = story.TradingDayIndex - _firstDay + 1;
+                    pending.Add(story.TradingDayIndex < _day
+                        ? name + " 的消息（第 " + day + " 日）当日未响应，已错过"
+                        : name + " 的消息今天已发布：收盘前在发布后交易它、付费调研，或写下你的批注");
+                }
+            }
+            if (pending != null)
+            {
+                // 还没发布的主线从日程表预告，让玩家提前知道哪天要盯盘。
+                var scheduled = _news.Events.Events;
+                for (int i = 0; i < scheduled.Count; i++)
+                {
+                    NewsEvent story = scheduled[i];
+                    if (story.ArchetypeId == null || !story.ArchetypeId.StartsWith(prefix, StringComparison.Ordinal) ||
+                        story.TradingDayIndex <= _day)
+                        continue;
+                    string name = FindBook(story.Ticker)?.Name ?? story.Ticker;
+                    pending.Add(name + " 第 " + (story.TradingDayIndex - _firstDay + 1) + " 日有主线消息，记得当日响应（交易/调研/批注）");
+                }
+            }
+            return answered;
         }
     }
 }

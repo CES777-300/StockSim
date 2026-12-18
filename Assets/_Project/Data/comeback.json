@@ -1,13 +1,13 @@
 {
   "jobs": [
-    { "id": "rider", "name": "外卖骑手", "wageUnits": 2000000, "minCredit": "D", "note": "不看信用，按天结钱。" },
-    { "id": "night_desk", "name": "夜班行情值守", "wageUnits": 3000000, "minCredit": "D", "note": "盯着外盘到天亮，案底不影响。" },
-    { "id": "assistant", "name": "交易助理", "wageUnits": 4500000, "minCredit": "C", "note": "替老交易员录单、对账。" },
-    { "id": "editor", "name": "财经编辑", "wageUnits": 6000000, "minCredit": "B", "note": "写快讯，得比市场先读完公告。" },
-    { "id": "manager", "name": "客户经理", "wageUnits": 9000000, "minCredit": "A", "note": "券商营业部，信用不好进不去。" }
+    { "id": "rider", "name": "外卖骑手", "wageUnits": 5000000, "minCredit": "D", "note": "不看信用，按天结钱。" },
+    { "id": "night_desk", "name": "夜班行情值守", "wageUnits": 7500000, "minCredit": "D", "note": "盯着外盘到天亮，案底不影响。" },
+    { "id": "assistant", "name": "交易助理", "wageUnits": 11000000, "minCredit": "C", "note": "替老交易员录单、对账。" },
+    { "id": "editor", "name": "财经编辑", "wageUnits": 15000000, "minCredit": "B", "note": "写快讯，得比市场先读完公告。" },
+    { "id": "manager", "name": "客户经理", "wageUnits": 22000000, "minCredit": "A", "note": "券商营业部，信用不好进不去。" }
   ],
   "firms": [
-    { "id": "wuqiao_1", "name": "雾桥资本 · 一级考核", "stakeUnits": 1000000000, "feeUnits": 0, "targetBps": 800, "maxDrawdownBps": 500, "days": 20, "splitBps": 7000, "requires": "" },
+    { "id": "wuqiao_1", "name": "雾桥资本 · 一级考核", "stakeUnits": 1000000000, "feeUnits": 30000000, "targetBps": 800, "maxDrawdownBps": 500, "days": 20, "splitBps": 7000, "requires": "" },
     { "id": "wuqiao_2", "name": "雾桥资本 · 二级考核", "stakeUnits": 5000000000, "feeUnits": 20000000, "targetBps": 1000, "maxDrawdownBps": 600, "days": 30, "splitBps": 7500, "requires": "wuqiao_1" },
     { "id": "linjiang_desk", "name": "临江自营席位", "stakeUnits": 20000000000, "feeUnits": 100000000, "targetBps": 1200, "maxDrawdownBps": 800, "days": 40, "splitBps": 8000, "requires": "wuqiao_2" }
   ],

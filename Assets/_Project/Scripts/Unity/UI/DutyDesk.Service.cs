@@ -40,6 +40,10 @@ namespace StockSim.Unity
             var rows = new Button[count];
             var states = new Label[count];
             var plan = Desk.Box("service-plan");
+            // [任务 09c] 排班的起止标尺与实际时间块共用一个时间范围。
+            var axis = Desk.Box("service-axis");
+            for (int i = 0; i <= 4; i++)
+                axis.Add(Desk.Text(At((horizon * i + 2) / 4), "service-time"));
             var summary = Desk.Text("", "duty-note");
             Button back = null, reset = null, submit = null;
             back = Desk.Action("撤回上一步", () =>
@@ -52,6 +56,7 @@ namespace StockSim.Unity
             reset = Desk.Action("重新排班", () => { queued.Clear(); Render(); });
             reset.name = "queue-reset";
             Prompt("排班台    /    " + At(0) + " 开始", "只能逐单处理。点工单排队，再点可撤回。未到预约时间会等候。");
+            _stage.Add(axis);
             _stage.Add(plan);
             var board = Desk.Box("service-board");
             _stage.Add(board);
@@ -132,9 +137,16 @@ namespace StockSim.Unity
                 }, "service-ticket");
                 row.name = "ticket-" + i;
                 row.Add(Desk.Text(Id(i) + "      " + Clients[people[i]] + "    /    " + Requests[jobs[i]], "duty-fill"));
-                row.Add(Desk.Text(At(earliest[i]),"service-col"));
+                // [任务 09c] [任务 03] 客户与时点分列，最早和最晚时刻统一用等宽数字。
+                Label TimeColumn(int time)
+                {
+                    var label = Desk.Text(At(time), "service-col");
+                    label.AddToClassList("service-time");
+                    return label;
+                }
+                row.Add(TimeColumn(earliest[i]));
                 row.Add(Desk.Text(length[i] + " 分钟","service-col"));
-                row.Add(Desk.Text(At(deadline[i]),"service-col"));
+                row.Add(TimeColumn(deadline[i]));
                 states[i] = Desk.Text("", "service-col");
                 row.Add(states[i]);
                 foreach (var child in row.Children()) child.pickingMode = PickingMode.Ignore;

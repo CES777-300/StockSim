@@ -24,8 +24,13 @@ namespace StockSim.Unity
             _book = book;
             Root.Clear();
 
-            Root.Add(Desk.Text("帮助中心", "headline"));
-            Root.Add(Desk.Action("零基础入门    /    十条读懂第一天", () => Desk.Modal(Root, Desk.Guide), "primary"));
+            // [任务 09c] 标题和入门入口同排，正文列宽独立于按钮。
+            var heading = Desk.Box("help-heading");
+            heading.Add(Desk.Text("帮助中心", "headline"));
+            var guideButton = Desk.Action("零基础入门    /    第一天", () => Desk.Modal(Root, Desk.Guide), "primary");
+            guideButton.name = "beginner-guide";
+            heading.Add(guideButton);
+            Root.Add(heading);
             var guide = Card("新手引导");
             for (int i = 0; i < book.Tips.Count; i++)
             {

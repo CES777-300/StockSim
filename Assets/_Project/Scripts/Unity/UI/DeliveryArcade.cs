@@ -14,16 +14,21 @@ namespace StockSim.Unity
     /// </summary>
     public sealed class DeliveryArcade
     {
-        // 鲜明夜城霓虹配色（告别黑白监控画风）
-        static readonly Color ToneInk = new Color32(241, 245, 249, 255);
-        static readonly Color ToneMuted = new Color32(148, 163, 184, 255);
-        static readonly Color ToneBlue = new Color32(56, 189, 248, 255);
-        static readonly Color ToneAmber = new Color32(251, 191, 36, 255);
-        static readonly Color ToneGreen = new Color32(34, 211, 133, 255);
-        static readonly Color ToneRed = new Color32(244, 63, 94, 255);
-        static readonly Color ToneAsphalt = new Color32(23, 31, 46, 255);
-        static readonly Color ToneAsphaltEdge = new Color32(51, 65, 85, 255);
-        static readonly Color ToneLane = new Color32(71, 85, 105, 255);
+        // [任务 11] 低饱和街景与可交互的目标分层，取餐为琥珀旗帜、送达为绿色圆环。
+        static readonly Color ToneInk = new Color32(222, 235, 245, 255);
+        static readonly Color ToneMuted = new Color32(159, 182, 202, 255);
+        static readonly Color ToneBlue = new Color32(110, 209, 247, 255);
+        static readonly Color ToneAmber = new Color32(249, 192, 92, 255);
+        static readonly Color ToneGreen = new Color32(74, 223, 161, 255);
+        static readonly Color ToneRed = new Color32(251, 107, 119, 255);
+        static readonly Color ToneAsphalt = new Color32(39, 54, 72, 255);
+        static readonly Color ToneAsphaltEdge = new Color32(88, 114, 140, 255);
+        static readonly Color ToneLane = new Color32(142, 165, 186, 255);
+        static readonly Color[] VehiclePaint = {
+            new Color32(198, 132, 94, 255), new Color32(111, 158, 193, 255),
+            new Color32(162, 175, 194, 255), new Color32(82, 166, 158, 255),
+            new Color32(186, 107, 126, 255)
+        };
 
         const float DefaultWorldWidth = 1280f;
         const float DefaultWorldHeight = 720f;
@@ -425,16 +430,20 @@ namespace StockSim.Unity
             var panel = Box("arcade-panel");
             panel.Add(Text(_paidDuty ? "生涯副业  /  外卖骑手" : "小游戏  /  练习模式", "arcade-kicker"));
             panel.Add(Text("外卖骑手 · 跑单", "arcade-title"));
-            panel.Add(Text("骑上电动车穿过街区：先到餐厅取餐，再送到顾客手上。班次约两分钟，超时和差评都会拉低评分。", "arcade-lead"));
+            // [任务 11] 简报中的颜色说明与实际地图一致。
+            panel.Add(Text("先到琥珀色旗帜取餐，再送到绿色圆环。班次约两分钟，超时和差评会拉低评分。", "arcade-lead"));
 
             var keys = Box("arcade-key-row");
             keys.Add(KeyPill("WASD / 方向键", "骑车"));
             keys.Add(KeyPill("Shift", "冲刺（消耗体力）"));
+            keys.Add(KeyPill("Ctrl", "刹车"));
+            keys.Add(KeyPill("Tab", "换单"));
+            keys.Add(KeyPill("P", "暂停"));
             keys.Add(KeyPill("空格 / E", "取餐 / 送达"));
             keys.Add(KeyPill("Esc", "收工"));
             panel.Add(keys);
 
-            panel.Add(Text("点击订单或按 Tab 切换导航。白旗是餐厅，圆环是顾客。进路口前按 Ctrl 刹车，试试连续三单不碰撞、不超时。",
+            panel.Add(Text("点击订单可切换导航。路口提示灯随车流变化，黄灯表示有车接近，红灯表示路口有车。连续三单无碰撞、无超时即可完成挑战。",
                 "arcade-lead"));
             panel.Add(Text(_paidDuty ? "本班次一天一次，得分计入满意度与奖金。" : "练习模式：成绩不计入生涯。",
                 _paidDuty ? "arcade-note" : "arcade-practice"));
@@ -480,8 +489,9 @@ namespace StockSim.Unity
             shift.Add(track);
             row.Add(shift);
 
-            income = new Label("0.00 元");
-            row.Add(Stat("收入", income));
+            // [任务 11] [任务 03] 收入字段的单位移到标题，数字保持等宽。
+            income = new Label("0.00");
+            row.Add(Stat("收入（元）", income));
             delivered = new Label("0");
             row.Add(Stat("送达", delivered));
             failed = new Label("0");
@@ -521,10 +531,13 @@ namespace StockSim.Unity
                 ordersRoot.Add(card.Root);
             }
             ordersRoot.Add(_challenge);
-            ordersRoot.Add(Btn("切换路线    Tab", SwitchRoute, "arcade-btn", "arcade-ghost"));
+            // [任务 11] 两个次要动作共用一行，保留订单区域高度。
+            var controls = Box("arcade-controls");
+            controls.Add(Btn("切换路线  Tab", SwitchRoute, "arcade-btn", "arcade-ghost"));
             _pauseButton = Btn("暂停    P", TogglePause, "arcade-btn", "arcade-ghost");
             _pauseButton.name = "pause-delivery";
-            ordersRoot.Add(_pauseButton);
+            controls.Add(_pauseButton);
+            ordersRoot.Add(controls);
             layer.Add(ordersRoot);
 
             // ---- 底部键位提示与收工
@@ -672,10 +685,11 @@ namespace StockSim.Unity
             _shiftFill.EnableInClassList("is-warn", ratio <= 0.5f && ratio > 0.2f);
             _shiftFill.EnableInClassList("is-low", ratio <= 0.2f);
 
-            _incomeValue.text = Money.FromUnits(game.IncomeUnits).ToYuanString() + " 元";
+            // [任务 11] [任务 03] 量化字段使用等宽数字。
+            _incomeValue.text = Money.FromUnits(game.IncomeUnits).ToYuanString();
             _deliveredValue.text = game.Delivered.ToString();
             _failedValue.text = game.FailedCount.ToString();
-            _comboValue.text = game.Combo >= 2 ? "x " + game.Combo : "—";
+            _comboValue.text = game.Combo >= 2 ? "x " + game.Combo : "-";
             _comboValue.EnableInClassList("is-amber", game.Combo >= 2);
 
             DeliveryRider rider = game.Rider;
@@ -1040,6 +1054,8 @@ namespace StockSim.Unity
 
             if (!background)
             {
+                // [任务 11] 车流灯在游戏暂停时保持原状态，按当前模拟位置绘制。
+                DrawTrafficLights(painter, game, M, S);
                 DrawCars(painter, game, M, S);
                 DrawTargetPath(painter, game, M, S);
                 DrawOrderMarkers(painter, game, M, S);
@@ -1047,14 +1063,13 @@ namespace StockSim.Unity
                 return;
             }
 
-            // 底板
-            Brush.FillRect(painter, rect.xMin, rect.yMin, rect.width, rect.height, new Color32(9, 9, 9, 255));
-            // 世界边缘的暗角
+            // [任务 11] 行人通道比柏油路更浅，建筑边沿留出可通行的路面。
+            Brush.FillRect(painter, rect.xMin, rect.yMin, rect.width, rect.height, new Color32(16, 24, 35, 255));
             float worldX = ox;
             float worldY = oy;
             float worldPixelW = worldW * scale;
             float worldPixelH = worldH * scale;
-            Brush.FillRect(painter, worldX, worldY, worldPixelW, worldPixelH, new Color32(14, 14, 14, 255));
+            Brush.FillRect(painter, worldX, worldY, worldPixelW, worldPixelH, new Color32(52, 68, 81, 255));
 
             DrawRoads(painter, game, M, S);
             DrawCrosswalks(painter, game, M, S);
@@ -1062,7 +1077,7 @@ namespace StockSim.Unity
 
             // 舞台内框
             Brush.StrokeRect(painter, new Rect(worldX, worldY, worldPixelW, worldPixelH),
-                new Color(0.157f, 0.157f, 0.157f, 0.9f), 1f);
+                new Color32(55, 75, 94, 230), 1f);
         }
 
         void DrawRoads(Painter2D painter, DeliveryGame game, Func<float, float, Vector2> map, Func<float, float> size)
@@ -1133,10 +1148,52 @@ namespace StockSim.Unity
             }
         }
 
-        // The street grid stays fixed during a shift. Keep these paths off the animated canvas.
+        // [任务 11] 红灯与黄灯反映当前路口的占用与接近状态，不改动车辆的行驶逻辑。
+        // 车身长 48 个世界单位，轮廓进入路口即提示占用，黄灯提前半秒亮起。
+        static void DrawTrafficLights(Painter2D p, DeliveryGame game, Func<float,float,Vector2> map, Func<float,float> size)
+        {
+            var roads = game.Roads;
+            for (int i = 0; i < roads.Count; i++)
+            {
+                var x = roads[i];
+                if (x.W > x.H) continue;
+                for (int j = 0; j < roads.Count; j++)
+                {
+                    var y = roads[j];
+                    if (y.H > y.W) continue;
+                    float cx = x.X + x.W * .5f, cy = y.Y + y.H * .5f;
+                    int active = 2;
+                    for (int k = 0; k < game.Cars.Count; k++)
+                    {
+                        var car = game.Cars[k];
+                        bool vertical = Mathf.Abs(car.Angle) == 90f;
+                        float dx = car.Position.X - cx, dy = car.Position.Y - cy;
+                        float lateral = vertical ? Mathf.Abs(dx) : Mathf.Abs(dy);
+                        if (lateral > (vertical ? x.W : y.H) * .5f) continue;
+                        float along = vertical ? dy : dx;
+                        float distance = Mathf.Abs(along) - (vertical ? y.H : x.W) * .5f - 24f;
+                        if (distance <= 0) { active = 0; break; }
+                        bool forward = car.Angle == 0 || car.Angle == 90f;
+                        if ((forward ? along < 0 : along > 0) && distance <= car.Speed * .5f) active = 1;
+                    }
+                    Vector2 anchor = map(cx + x.W * .5f + 10, cy + y.H * .5f + 9);
+                    Brush.FillRect(p, anchor.x-size(15), anchor.y-size(6), size(30), size(12), new Color32(10,18,27,255));
+                    for (int lens = 0; lens < 3; lens++)
+                    {
+                        var point = anchor + Vector2.right * size((lens-1)*9);
+                        Color color = lens == 0 ? ToneRed : lens == 1 ? ToneAmber : ToneGreen;
+                        if (lens == active)
+                            Brush.Dot(p, point, size(6), new Color(color.r, color.g, color.b, .20f));
+                        Brush.Dot(p, point, size(3.15f), lens == active ? color : ToneAsphaltEdge);
+                    }
+                }
+            }
+        }
+
+        // [任务 11] 静态街区只绘制一次。暖色灯箱、窗光和树荫区分店面与住宅。
         static void DrawBlocks(Painter2D p, DeliveryGame game, Func<float, float, Vector2> map, Func<float,float> size)
         {
-            static Color Gray(byte v) => new Color32(v, v, v, 255);
+            static Color Steel(byte r, byte g, byte b) => new Color32(r, g, b, 255);
             for (int i = 0; i < game.Blocks.Count; i++)
             {
                 var block = game.Blocks[i];
@@ -1144,44 +1201,44 @@ namespace StockSim.Unity
                 float w = size(block.W), h = size(block.H);
                 float scale = Mathf.Min(w, h);
                 Vector2 At(float x, float y) => at + new Vector2(w * x, h * y);
-                void Fill(float x, float y, float width, float height, byte v) =>
-                    Brush.FillRect(p, at.x + w*x, at.y + h*y, w*width, h*height, Gray(v));
-                void Frame(float x, float y, float width, float height, byte v) =>
-                    Brush.StrokeRect(p, new Rect(At(x,y),new Vector2(w*width,h*height)),Gray(v),size(1.4f));
+                void Fill(float x, float y, float width, float height, Color c) =>
+                    Brush.FillRect(p, at.x + w*x, at.y + h*y, w*width, h*height, c);
+                void Frame(float x, float y, float width, float height, Color c) =>
+                    Brush.StrokeRect(p, new Rect(At(x,y),new Vector2(w*width,h*height)),c,size(1.4f));
                 void Tree(float x, float y, float r)
                 {
                     var c = At(x,y);
-                    Brush.Dot(p, c + new Vector2(2,3), r*scale, Gray(10));
-                    Brush.Dot(p, c, r*scale, Gray(42));
-                    Brush.Dot(p, c - new Vector2(1,2)*scale*r*.13f, r*scale*.78f, Gray(60));
+                    Brush.Dot(p, c + new Vector2(2,3), r*scale, Steel(9, 13, 20));
+                    Brush.Dot(p, c, r*scale, Steel(16, 62, 56));
+                    Brush.Dot(p, c - new Vector2(1,2)*scale*r*.13f, r*scale*.78f, Steel(22, 95, 82));
                 }
                 void Roof(float x,float y,float width,float height)
                 {
-                    Fill(x+.012f,y+.03f,width,height,10);
-                    Fill(x,y,width,height,33);
-                    Frame(x,y,width,height,58);
-                    Fill(x,y,width,.022f,70);
-                    Fill(x,y+height-.12f,width,.12f,21);
+                    Fill(x+.012f,y+.03f,width,height,Steel(8, 12, 18));
+                    Fill(x,y,width,height,Steel(24, 34, 50));
+                    Frame(x,y,width,height,Steel(48, 66, 92));
+                    Fill(x,y,width,.022f,Steel(83, 129, 155));
+                    Fill(x,y+height-.12f,width,.12f,Steel(16, 23, 34));
                     for (int n=0;n<5;n++)
                         Fill(x+width*(.04f+.19f*n),y+height-.087f,width*.114f,.045f,
-                            (n+i)%3==0 ? (byte)107 : (byte)49);
+                            (n+i)%3==0 ? Steel(245, 158, 11) : Steel(38, 52, 74));
                 }
 
-                Fill(.012f,.028f,1,1,6);
-                Fill(0,0,1,1,24);
-                Frame(0,0,1,1,45);
+                Fill(.012f,.028f,1,1,Steel(6, 9, 14));
+                Fill(0,0,1,1,Steel(16, 22, 32));
+                Frame(0,0,1,1,Steel(34, 48, 68));
                 int kind = i % 8;
                 if (kind == 1) // Rooftop basketball court
                 {
-                    Fill(.07f,.1f,.86f,.8f,34);
-                    Frame(.07f,.1f,.86f,.8f,91);
-                    Brush.Line(p,At(.5f,.1f),At(.5f,.9f),Gray(91),size(1.5f));
-                    Brush.Ring(p,At(.5f,.5f),.12f*scale,Gray(91),size(1.6f));
+                    Fill(.07f,.1f,.86f,.8f,Steel(20, 42, 62));
+                    Frame(.07f,.1f,.86f,.8f,Steel(56, 189, 248));
+                    Brush.Line(p,At(.5f,.1f),At(.5f,.9f),Steel(56, 189, 248),size(1.5f));
+                    Brush.Ring(p,At(.5f,.5f),.12f*scale,Steel(56, 189, 248),size(1.6f));
                     for (int end=0;end<2;end++)
                     {
-                        Frame(.07f+.70f*end,.33f,.16f,.34f,82);
-                        Brush.Ring(p,At(.23f+.54f*end,.5f),.085f*scale,Gray(82),size(1.3f));
-                        Fill(.088f+.81f*end,.439f,.014f,.122f,138);
+                        Frame(.07f+.70f*end,.33f,.16f,.34f,Steel(52, 82, 112));
+                        Brush.Ring(p,At(.23f+.54f*end,.5f),.085f*scale,Steel(52, 82, 112),size(1.3f));
+                        Fill(.088f+.81f*end,.439f,.014f,.122f,Steel(245, 158, 11));
                     }
                 }
                 else if (kind == 7) // Transit plaza
@@ -1193,24 +1250,30 @@ namespace StockSim.Unity
                     }
                     for (int n=-1;n<=1;n+=2)
                     {
-                        Fill(.46f+n*.33f,.37f,.08f,.035f,88);
-                        Fill(.46f+n*.33f,.59f,.08f,.035f,88);
+                        Fill(.46f+n*.33f,.37f,.08f,.035f,Steel(64, 90, 124));
+                        Fill(.46f+n*.33f,.59f,.08f,.035f,Steel(64, 90, 124));
                     }
-                    Brush.Ring(p,At(.5f,.5f),scale*.215f,Gray(51),size(4));
-                    Brush.Dot(p,At(.5f,.5f),scale*.17f,Gray(41));
-                    Brush.Ring(p,At(.5f,.5f),scale*.086f,Gray(90),size(1.8f));
-                    Brush.Dot(p,At(.5f,.5f),scale*.03f,Gray(115));
+                    Brush.Ring(p,At(.5f,.5f),scale*.215f,Steel(36, 54, 78),size(4));
+                    Brush.Dot(p,At(.5f,.5f),scale*.17f,Steel(26, 40, 60));
+                    Brush.Ring(p,At(.5f,.5f),scale*.086f,Steel(56, 189, 248),size(1.8f));
+                    Brush.Dot(p,At(.5f,.5f),scale*.03f,Steel(125, 211, 252));
                 }
                 else if (kind == 3 || kind == 6) // Storefronts and striped awnings
                 {
+                    // [任务 11] 两种遮阳篷与店门的暖色照明。
                     for(int shop=0;shop<2;shop++)
                     {
                         float x = .05f + .47f*shop;
                         Roof(x,.08f,.42f,.64f);
+                        Color awning = shop == 0 ? Steel(176, 97, 84) : Steel(53, 135, 152);
                         for(int stripe=0;stripe<9;stripe++)
-                            Fill(x+stripe*.046f,.5f,.046f,.106f, stripe%2==0 ? (byte)108 : (byte)61);
-                        Frame(x+.042f,.15f,.19f,.242f,53);
-                        Brush.Ring(p,At(x+.137f,.271f),scale*.063f,Gray(65),size(2));
+                            Fill(x+stripe*.046f,.5f,.046f,.106f, stripe%2==0 ? awning : Steel(44, 57, 75));
+                        Fill(x+.245f,.185f,.124f,.135f,awning);
+                        Fill(x+.257f,.222f,.094f,.045f,Steel(231, 187, 125));
+                        Brush.Dot(p, At(x+.27f,.71f), scale*.16f, new Color32(255, 182, 80, 33));
+                        Brush.Dot(p, At(x+.27f,.71f), scale*.038f, Steel(239, 184, 113));
+                        Frame(x+.042f,.15f,.19f,.242f,Steel(48, 68, 96));
+                        Brush.Ring(p,At(x+.137f,.271f),scale*.063f,Steel(56, 189, 248),size(2));
                     }
                     for(int n=0;n<5;n++) Tree(.09f+.205f*n,.87f,.065f);
                 }
@@ -1219,21 +1282,21 @@ namespace StockSim.Unity
                     for (int n=1;n<7;n++)
                     {
                         float x = n / 7f;
-                        Fill(x,.09f,.007f,.24f,58);
-                        Fill(x,.67f,.007f,.24f,58);
-                        if (n%3==0) Fill(x-.098f,.09f,.06f,.20f,83);
-                        if (n%3==1) Fill(x-.098f,.7f,.06f,.20f,57);
+                        Fill(x,.09f,.007f,.24f,Steel(46, 64, 88));
+                        Fill(x,.67f,.007f,.24f,Steel(46, 64, 88));
+                        if (n%3==0) Fill(x-.098f,.09f,.06f,.20f,Steel(56, 189, 248));
+                        if (n%3==1) Fill(x-.098f,.7f,.06f,.20f,Steel(71, 85, 105));
                     }
-                    Brush.Line(p,At(.38f,.5f),At(.61f,.5f),Gray(103),size(2));
-                    Brush.Triangle(p,At(.63f,.5f),Vector2.right,size(9),Gray(103));
+                    Brush.Line(p,At(.38f,.5f),At(.61f,.5f),Steel(56, 189, 248),size(2));
+                    Brush.Triangle(p,At(.63f,.5f),Vector2.right,size(9),Steel(56, 189, 248));
                 }
                 else // Apartment blocks, skylights and rooftop solar arrays
                 {
                     Roof(.055f,.08f,.89f,.365f);
                     Roof(.055f,.54f,.66f,.37f);
                     for (int n=0;n<7;n++)
-                        Fill(.116f+n*.107f,.14f,.077f,.127f, (n+i)%4==1 ? (byte)86 : (byte)53);
-                    for(int n=0;n<3;n++) Frame(.11f+n*.191f,.595f,.145f,.13f,62);
+                        Fill(.116f+n*.107f,.14f,.077f,.127f, (n+i)%4==1 ? Steel(245, 158, 11) : Steel(34, 52, 78));
+                    for(int n=0;n<3;n++) Frame(.11f+n*.191f,.595f,.145f,.13f,Steel(56, 189, 248));
                     Tree(.843f,.622f,.077f);
                     Tree(.843f,.82f,.072f);
                 }
@@ -1255,29 +1318,36 @@ namespace StockSim.Unity
                 Vector2 dir = new Vector2(Mathf.Cos(radians), -Mathf.Sin(radians));
                 Vector2 side = new Vector2(-dir.y, dir.x);
                 Vector2 center = map(car.Position.X, car.Position.Y);
-                float halfLength = Mathf.Max(4f, size(13f));
-                float halfWidth = Mathf.Max(2.5f, size(6.5f));
+                // [任务 11] 与模拟的 48 × 24 车身一致，前后灯区分来向。
+                float halfLength = Mathf.Max(4f, size(24f));
+                float halfWidth = Mathf.Max(2.5f, size(12f));
 
                 Brush.FillPoly(painter,
                     center + dir * halfLength + side * halfWidth,
                     center - dir * halfLength + side * halfWidth,
                     center - dir * halfLength - side * halfWidth,
                     center + dir * halfLength - side * halfWidth,
-                    new Color32(72, 72, 72, 255));
+                    VehiclePaint[i % VehiclePaint.Length]);
 
                 // 挡风玻璃
-                Vector2 ws = center + dir * size(3f);
+                Vector2 ws = center + dir * size(9f);
                 Brush.FillPoly(painter,
                     ws + dir * size(3f) + side * halfWidth * 0.82f,
                     ws + dir * size(3f) - side * halfWidth * 0.82f,
                     ws - dir * size(4f) - side * halfWidth * 0.82f,
                     ws - dir * size(4f) + side * halfWidth * 0.82f,
-                    new Color32(125, 125, 125, 255));
+                    new Color32(30, 54, 75, 255));
+                var rear = center - dir * size(12f);
+                Brush.Line(painter, rear - side * size(9), rear + side * size(9), new Color32(43, 66, 86, 255), size(6));
 
-                Vector2 tail = center - dir * size(8);
-                Brush.Line(painter, tail - side * size(5), tail + side * size(5), new Color32(30,30,30,255), size(4));
+                Vector2 tail = center - dir * size(22);
+                Brush.Dot(painter, tail - side * size(8), size(2.4f), ToneRed);
+                Brush.Dot(painter, tail + side * size(8), size(2.4f), ToneRed);
                 // 车灯
                 Vector2 front = center + dir * halfLength;
+                Brush.FillPoly(painter, front - side * size(9), front + side * size(9),
+                    front + dir * size(22) + side * size(15), front + dir * size(22) - side * size(15),
+                    new Color32(251, 203, 135, 25));
                 Brush.Dot(painter, front + side * halfWidth * 0.6f, Mathf.Max(1.2f, size(1.6f)),
                     new Color(ToneAmber.r, ToneAmber.g, ToneAmber.b, 0.9f));
                 Brush.Dot(painter, front - side * halfWidth * 0.6f, Mathf.Max(1.2f, size(1.6f)),
@@ -1335,7 +1405,8 @@ namespace StockSim.Unity
             DeliveryPoint point = carrying ? target.Drop : target.Pickup;
             Vector2 to = map(point.X, point.Y);
             float distance = Distance(rider.Position, point);
-            Color tone = Color.white;
+            // [任务 11] 路线颜色区分取餐和送达阶段。
+            Color tone = carrying ? ToneGreen : ToneBlue;
             for (int i = 1; i < _route.Nodes.Count; i++)
             {
                 var a = _route.Nodes[i-1];
@@ -1345,7 +1416,7 @@ namespace StockSim.Unity
                 Vector2 delta = last - first;
                 if (delta.sqrMagnitude < 1) continue;
                 Brush.Line(painter, first, last, new Color(0,0,0,.72f), size(6f));
-                Brush.Line(painter, first, last, new Color(1,1,1,.68f), size(2.4f));
+                Brush.Line(painter, first, last, new Color(tone.r, tone.g, tone.b, .85f), size(2.6f));
                 var unit = delta.normalized;
                 float hop = Mathf.Max(8, size(82));
                 for (float t = (_pulse * size(68)) % hop; t < delta.magnitude; t += hop)
@@ -1464,14 +1535,14 @@ namespace StockSim.Unity
                 }
             }
 
-            // The handlebars, visor and box follow the scooter's heading.
-            var black = new Color32(18,18,18,255);
-            Body(size(15),size(4),Color.white);
+            // [任务 11] 骑手保温箱、头盔和车把随方向旋转。
+            var black = new Color32(13, 24, 36, 255);
+            Body(size(15),size(4),ToneInk);
             Body(size(14),size(3),black);
             Vector2 box = center - dir * size(11);
-            Brush.Line(painter,box-side*size(7),box+side*size(7),Color.white,size(11));
-            Brush.Line(painter,box-side*size(5.8f),box+side*size(5.8f),black,size(8));
-            Brush.Line(painter,box-side*size(3),box+side*size(3),ToneMuted,size(1.5f));
+            Brush.Line(painter,box-side*size(7),box+side*size(7),black,size(11));
+            Brush.Line(painter,box-side*size(5.8f),box+side*size(5.8f),ToneBlue,size(8));
+            Brush.Line(painter,box-side*size(3),box+side*size(3),ToneInk,size(1.5f));
             Vector2 handle = center + dir * size(10);
             Brush.Line(painter,handle-side*size(9),handle+side*size(9),ToneMuted,size(2.4f));
             for(int sign=-1;sign<=1;sign+=2)
@@ -1482,7 +1553,7 @@ namespace StockSim.Unity
             }
             Vector2 head = center + dir*size(1.2f);
             Brush.Dot(painter,head,size(7.6f),black);
-            Brush.Dot(painter,head,size(6.2f),Color.white);
+            Brush.Dot(painter,head,size(6.2f),ToneAmber);
             Vector2 visor = head + dir * size(3.4f);
             Brush.Line(painter,visor - side * size(3.7f),visor + side * size(3.7f),black,size(2));
             Brush.Triangle(painter,center+dir*size(21),dir,size(5),Color.white);

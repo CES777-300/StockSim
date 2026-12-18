@@ -16,7 +16,8 @@ namespace StockSim.Unity
         public JournalPage()
         {
             Root.name = "journal";
-            Desk.Center(Root, 1300);
+            // [任务 12] 扩展手记宽度至 1420，减少两侧大面积无效黑边
+            Desk.Center(Root, 1420);
         }
 
         public void Show(GameSimulation sim, Action<ICommand> run)
@@ -78,9 +79,28 @@ namespace StockSim.Unity
             board.Add(detail);
             Root.Add(board);
             string[] types = { "首份线索", "核验规则", "独立材料" };
-            string[] release = { "第 1 日   10:05", "第 2 日   10:35", "第 3 日   13:15" };
+            string[] release = { sim.CasePlanText(0), sim.CasePlanText(1), sim.CasePlanText(2) };
             string[] tags = { "未标记", "支持", "存疑" };
             int count = Math.Min(3, sim.Clues.Count);
+            // [任务 09a/12] 只汇总已经公开的线索，显示个人标注和下一次核验时间。
+            var summary = Desk.Box("case-timeline");
+            board.Add(summary);
+            int support = 0, doubt = 0;
+            for (int i = 0; i < count; i++)
+            {
+                if (sim.EvidenceAt(i) == EvidenceStance.Supports) support++;
+                if (sim.EvidenceAt(i) == EvidenceStance.Disputes) doubt++;
+            }
+            summary.Add(Desk.Text("取证进度     " + count + " / 3", "case-head"));
+            for (int i = 0; i < types.Length; i++)
+            {
+                var stage = Desk.Text(release[i] + "    " + types[i] + (i < count ? "  ·  已公开" : "  ·  待公开"), "case-step");
+                stage.EnableInClassList("released", i < count);
+                summary.Add(stage);
+            }
+            summary.Add(Desk.Text("个人标注", "section"));
+            summary.Add(Desk.Text("支持 " + support + "     存疑 " + doubt + "     未标记 " + (count - support - doubt), "copy"));
+            summary.Add(Desk.Text("标注仅供整理材料，结论需要单独提交。", "case-compare"));
             for (int i = 0; i < types.Length; i++)
             {
                 int index = i;
@@ -95,7 +115,7 @@ namespace StockSim.Unity
             if (count == 0)
             {
                 detail.Add(Desk.Text("等待首份材料", "case-head"));
-                detail.Add(Desk.Text("第 1 日 10:05 收到线索。后续可以把不同来源标为「支持」或「存疑」，标记不影响正式结论。", "case-body"));
+                detail.Add(Desk.Text(sim.CasePlanText(0) + " 收到线索。后续可以把不同来源标为「支持」或「存疑」，标记不影响正式结论。", "case-body"));
             }
             else
             {
@@ -126,7 +146,7 @@ namespace StockSim.Unity
             }
             string verdict = sim.CaseWaived ? "已放弃本期调查" : sim.Verdict.HasValue
                 ? sim.VerdictAt + (sim.Verdict.Value ? "    你判断为真" : "    你判断为假")
-                : sim.Clues.Count >= 4 ? "未提交" : "第 5 日 10:30 截稿    /    结论只能提交一次";
+                : sim.Clues.Count >= 4 ? "未提交" : "第 " + sim.CaseVerdictDay + " 日 " + sim.CaseDeadlineText + " 截稿    /    结论只能提交一次";
             Root.Add(Desk.Text(verdict, "mission-section"));
             if (sim.Clues.Count >= 4)
             {
@@ -145,10 +165,13 @@ namespace StockSim.Unity
                             var pane = Desk.Box("dialog");
                             pane.Add(Desk.Text(sim.CaseQuestion, "mission-section"));
                             pane.Add(Desk.Text("你选择了「" + (yes ? "真" : "假") + "」。提交后将锁定所有材料和判断。", "mission-copy"));
+                            // [任务 09c] 提交弹窗按钮右对齐紧凑排列
+                            var footer = Desk.Box("dialog-actions");
+                            footer.Add(Desk.Action("继续核对", close, "more-link"));
                             var send = Desk.Action("确认提交", () => { close(); run(new VerdictCommand(yes)); }, "primary");
                             send.name = "verdict-submit";
-                            pane.Add(send);
-                            pane.Add(Desk.Action("继续核对", close, "more-link"));
+                            footer.Add(send);
+                            pane.Add(footer);
                             return pane;
                         });
                     }, "btn");

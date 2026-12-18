@@ -1,0 +1,13 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <!-- [任务 01/04/05] UI Builder 控制四个工作区的顺序和尺寸。行情、报价、委托由会话实时绑定。 -->
+    <Style src="Market.uss" />
+    <ui:VisualElement name="terminal-desk" class="trading-desk">
+        <ui:VisualElement name="desk-symbols" class="symbol-pane" />
+        <ui:VisualElement name="desk-chart" class="plot-zone">
+            <ui:VisualElement name="desk-tools" class="row panel-tabs chart-tools" />
+            <ui:VisualElement name="desk-indicators" class="row chart-info" />
+        </ui:VisualElement>
+        <ui:VisualElement name="desk-depth" class="depth-pane" />
+        <ui:ScrollView name="desk-ticket" class="ticket-pane" mode="Vertical" />
+    </ui:VisualElement>
+</ui:UXML>

@@ -1,77 +1,208 @@
-/* Shared shift header and handover. */
-.duty-station .duty-row { flex-direction: row; align-items: center; flex-shrink: 0; }
-.duty-station .duty-fill { flex-basis: 0; flex-grow: 1; min-width: 0; }
-.duty-station .duty-kicker { font-size: 16px; color: #c2c2c2; margin: 2px 0 5px; }
-.duty-station .headline { font-size: 29px; color: white; margin: 0 0 10px; }
-.duty-clock-panel { align-items: flex-end; }
-.duty-clock { font-size: 19px; color: #fefefe; }
-.duty-station .duty-counter { color: #c6c6c6; font-size: 16px; margin: 7px 0 0; }
-.duty-station .shift-stop { font-size: 16px; }
-.duty-station .duty-objective { font-size: 21px; color: #f8f8f8; margin: 6px 0 15px; -unity-font-definition: resource("NotoSansSC-Medium"); }
-.duty-station .duty-rule { flex-grow: 1; margin: 6px 2px 15px 12px; font-size: 17px; color: #d5d5d5; -unity-text-align: middle-right; }
-.duty-note { color: #eeeeee; font-size: 18px; white-space: normal; margin: 12px 0; }
-.duty-station Button.primary { font-size: 18px; height: 47px; margin: 12px 0 8px; }
-.duty-station #leave-shift { font-size: 17px; margin: 0; height: 41px; }
-.duty-review { background-color: #1c1c1c; padding: 29px; min-height: 235px; justify-content: center; }
-.duty-review .duty-note { font-size: 21px; }
-.duty-log { flex-direction: row; padding: 15px 12px; background-color: #1c1c1c; border-bottom-width: 1px; border-bottom-color: #343434; }
-.duty-log-id { width: 195px; font-size: 17px; color: #d0d0d0; }
-.duty-log-detail { white-space: normal; flex-grow: 1; flex-basis: 0; font-size: 18px; color: #fafafa; }
-
-/* Night monitoring. */
-.duty-station Button.night-target { flex-grow: 1; flex-basis: 0; font-size: 18px; height: 45px; }
-.night-frame { height: 338px; margin-top: 7px; background-color: #0b0f17; border-width: 1px; border-color: #1e293b; border-radius: 5px; }
-.night-plot { position: absolute; top: 30px; bottom: 0; left: 0; right: 0; }
-.night-columns { position: absolute; top: 0; bottom: 31px; left: 8px; right: 92px; flex-direction: row; }
-.duty-station Button.night-bar {
-    background-color: rgba(255,255,255,0); color: white; border-radius: 0;
-    border-width: 0; border-top-width: 2px; border-top-color: #333333;
-    flex-grow: 1; flex-basis: 0; padding: 2px 4px; margin: 0;
-    -unity-text-align: upper-left; font-size: 16px;
+/* [任务 09c] 职业工作台。内容区滚动，底栏固定。 */
+.shift-desk {
+    background-color: #101823;
+    border-width: 0;
+    padding: 24px 28px;
+    color: #d8e3ed;
 }
-.duty-station Button.night-bar:focus, .duty-station Button.night-bar:hover { border-top-color: #38bdf8; background-color: rgba(56,189,248,0.10); }
-.duty-station Button.night-bar.marked { border-top-color: #fbbf24; background-color: rgba(251,191,36,0.18); }
-.night-number { position: absolute; top: 2px; right: 5px; color: #cbd5e1; font-size: 15px; }
-.night-facts { font-size: 17px; color: #f1f5f9; padding: 10px; background-color: #121826; border-left-width: 3px; border-left-color: #38bdf8; margin: 0 0 10px; }
+.shift-desk .duty-row,
+.shift-desk .shift-track,
+.shift-desk .duty-actions,
+.shift-desk .audit-line,
+.shift-desk .audit-head {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+}
+.shift-desk .duty-fill { flex-basis: 0; flex-grow: 1; min-width: 0; }
+.shift-desk .headline { font-size: 26px; color: #e1eaf4; margin: 0 0 8px; }
+.shift-desk .duty-kicker { font-size: 15px; color: #a6bbcf; margin: 0 0 6px; white-space: normal; }
+.shift-desk .duty-clock-panel { align-items: flex-end; }
+.duty-clock-panel .duty-clock-caption, .duty-station .duty-counter { font-size: 15px; color: #a6bbcf; margin: 0; }
+.duty-station .duty-counter { margin-top: 5px; }
+.duty-clock-panel .duty-clock { font-size: 24px; margin-left: 12px; color: #80c8ed; -unity-font-definition: resource("TerminalMono"); }
+.shift-desk .shift-track { margin: 10px 0 16px; }
+.shift-desk .shift-stop {
+    flex-grow: 1;
+    flex-basis: 0;
+    font-size: 14px;
+    margin: 0 6px 0 0;
+    padding: 6px 0 0;
+    border-top-width: 3px;
+    border-top-color: #2a394b;
+    color: #93a9be;
+    transition-property: border-top-color, color;
+    transition-duration: 140ms;
+}
+.shift-desk .shift-stop.live { border-top-color: #80c8ed; color: #9fd8f6; }
+.shift-desk .shift-stop.cleared { border-top-color: #499786; color: #83d2b5; }
+.shift-desk .shift-stop.missed { border-top-color: #be8b54; color: #edbf83; }
+.shift-desk .duty-objective { font-size: 19px; color: #e1eaf4; margin: 8px 0 14px; -unity-font-definition: resource("NotoSansSC-Medium"); }
+.shift-desk .duty-rule { flex-grow: 1; flex-basis: 0; white-space: normal; margin: 8px 2px 14px 16px; font-size: 15px; color: #a6bbcf; -unity-text-align: middle-right; }
+.shift-desk .duty-note { color: #c1d0de; font-size: 16px; white-space: normal; margin: 12px 10px 12px 0; }
+.shift-desk #shift-scroll { min-height: 0; flex-shrink: 1; }
+.shift-desk .duty-actions { padding-top: 16px; }
+.shift-desk .duty-actions-hint { flex-grow: 1; flex-basis: 0; font-size: 15px; color: #a6bbcf; white-space: normal; }
+.shift-desk .duty-actions Button {
+    height: 40px;
+    min-width: 128px;
+    max-width: 224px;
+    margin: 0 0 0 10px;
+    padding: 0 20px;
+    font-size: 16px;
+    flex-shrink: 0;
+}
+.shift-desk .duty-actions Button.primary { min-width: 158px; }
+.shift-desk .duty-actions #leave-shift { background-color: #1b2a3b; color: #c2d1e0; border-width: 0; }
+.shift-desk .duty-actions #leave-shift:hover { background-color: #24374c; color: #e8f1f9; }
 
-/* Settlement register. */
+/* [任务 09c] 笔试题干、三张选项和反馈。 */
+.shift-desk .exam-question { white-space: normal; margin: 16px 0 22px; font-size: 23px; color: #e1eaf4; }
+.shift-desk .exam-choices { flex-direction: row; flex-wrap: wrap; margin: 4px 0 12px; }
+.shift-desk .exam-choices Button.exam-answer {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-width: 185px;
+    max-width: 260px;
+    min-height: 56px;
+    white-space: normal;
+    -unity-text-align: middle-left;
+    font-size: 17px;
+    background-color: #1a293a;
+    border-width: 0;
+    padding: 10px 14px;
+    margin: 0 8px 8px 0;
+}
+.shift-desk .exam-choices Button.exam-answer:hover,
+.shift-desk .exam-choices Button.exam-answer:focus { background-color: #254054; color: #bfe7ff; }
+.shift-desk .shift-result { font-size: 17px; white-space: normal; background-color: #172330; border-radius: 6px; padding: 14px 16px; flex-grow: 1; color: #d5e3f0; }
+.shift-desk .duty-review { background-color: #172330; border-radius: 8px; padding: 24px; min-height: 180px; justify-content: center; }
+.duty-review .duty-note { font-size: 18px; }
+.duty-review.is-correct .headline { color: #83d2b5; }
+.duty-review.is-incorrect .headline { color: #edbf83; }
+.shift-desk .duty-log { flex-direction: row; padding: 13px 16px; margin-bottom: 4px; border-radius: 4px; background-color: #172330; }
+.duty-log-id { width: 185px; font-size: 15px; color: #a6bbcf; }
+.duty-log-detail { white-space: normal; flex-grow: 1; flex-basis: 0; font-size: 16px; color: #d8e3ed; }
+
+/* [任务 09c] 夜班回放。选择目标后保留整列鼠标命中区域。 */
+.duty-station Button.night-target { min-width: 270px; max-width: 350px; margin: 0 10px 0 0; font-size: 16px; height: 40px; }
+.night-frame { height: 346px; margin-top: 12px; background-color: #0c141e; border-radius: 7px; }
+.night-plot { position: absolute; top: 30px; bottom: 0; left: 0; right: 0; }
+.night-columns { position: absolute; top: 0; bottom: 32px; left: 8px; right: 92px; flex-direction: row; }
+.duty-station Button.night-bar {
+    background-color: rgba(128, 200, 237, 0);
+    color: #d8e3ed;
+    border-radius: 0;
+    border-width: 0;
+    border-top-width: 2px;
+    border-top-color: #273549;
+    flex-grow: 1;
+    flex-basis: 0;
+    padding: 2px 6px;
+    margin: 0;
+    -unity-text-align: upper-left;
+    font-size: 14px;
+}
+.duty-station Button.night-bar:focus,
+.duty-station Button.night-bar:hover { border-top-color: #80c8ed; background-color: rgba(128, 200, 237, 0.08); }
+.duty-station Button.night-bar.marked { border-top-color: #edbf83; background-color: rgba(237, 191, 131, 0.14); }
+.night-number { position: absolute; top: 4px; right: 6px; color: #c1d1e1; font-size: 14px; -unity-font-definition: resource("TerminalMono"); }
+.night-facts { font-size: 16px; color: #d8e3ed; padding: 12px 16px; background-color: #172330; margin: 8px 0 12px; border-radius: 5px; white-space: normal; }
+
+/* [任务 09c] [任务 03] 凭证按金额列右对齐。可点击行和计算器使用不同表面色。 */
 .duty-station .audit-grid { margin: 0 16px 0 0; }
-.duty-station .audit-line { height: 57px; border-left-width: 4px; border-left-color: #1b1b1b; }
-.duty-station .audit-figure { font-size: 19px; }
-.duty-station .audit-head .audit-figure { font-size: 16px; color: #c7c7c7; }
-.duty-station .audit-line.audited { border-left-color: #e0e0e0; color: #9e9e9e; }
-.duty-station .audit-line.selected { color: #101010; border-left-color: #999999; }
-.duty-station .audit-line:focus { border-left-color: #ffffff; }
-.audit-summary { flex-direction: row; padding: 0 18px; justify-content: space-between; background-color: #222222; margin-top: 10px; }
-.audit-machine { width: 368px; padding: 12px 12px 10px 15px; background-color: #1b1b1b; }
+.duty-station .audit-head { height: 32px; margin-bottom: 4px; }
+.duty-station .audit-head .audit-figure { font-size: 15px; color: #a8bdd1; }
+.duty-station .audit-line {
+    height: 52px;
+    margin-bottom: 4px;
+    border-radius: 5px;
+    border-left-width: 3px;
+    border-left-color: #24364a;
+    background-color: #172330;
+    transition-property: background-color, border-left-color;
+    transition-duration: 120ms;
+}
+.duty-station .audit-figure { flex-basis: 0; flex-grow: 1; padding: 0 14px 0 0; -unity-text-align: middle-right; }
+.duty-station .audit-id { padding-left: 15px; -unity-text-align: middle-left; }
+.duty-station .audit-sum { flex-grow: 1.35; }
+.duty-station .audit-line .audit-figure { font-size: 18px; -unity-font-definition: resource("TerminalMono"); }
+.duty-station .audit-line:hover { background-color: #1c2d3f; }
+.duty-station .audit-line.audited { border-left-color: #66be9e; color: #99b4c6; }
+.duty-station .audit-line.selected { color: #dbf2ff; background-color: #1c364b; border-left-color: #80c8ed; }
+.duty-station .audit-line:focus { border-left-color: #80c8ed; }
+.audit-summary { flex-direction: row; padding: 14px 18px; background-color: #12202f; border-radius: 7px; margin-top: 10px; }
+.audit-summary-title { font-size: 14px; color: #a6bbcf; }
+.audit-total { font-size: 21px; color: #dceaf5; -unity-font-definition: resource("TerminalMono"); }
+.audit-machine { width: 356px; padding: 14px 12px 12px 16px; background-color: #172330; border-radius: 8px; }
 .audit-machine .bare-field { height: 42px; margin: 4px 4px 7px 0; }
 .audit-machine .unity-text-field__input { -unity-text-align: middle-right; }
-.audit-expression { color: #dedede; font-size: 16px; -unity-text-align: middle-right; margin: 0 6px 0 0; }
-.duty-station Button.audit-key { flex-basis: 0; flex-grow: 1; font-size: 17px; padding: 0; height: 38px; margin: 2px 4px 2px 0; }
+.audit-expression { color: #a6bbcf; font-size: 15px; -unity-text-align: middle-right; margin: 0 6px 0 0; }
+.duty-station Button.audit-key { flex-basis: 0; flex-grow: 1; font-size: 16px; padding: 0; height: 36px; margin: 2px 4px 2px 0; }
 
-/* The editor's clipping table and print proof. */
-.duty-station Button.proof-wire { white-space: normal; -unity-text-align: middle-left; font-size: 18px; padding: 8px 16px; margin: 0 0 6px; height: 87px; }
-.duty-station Button.proof-wire.used { border-left-width: 4px; border-left-color: #ffffff; background-color: #303030; }
-.duty-proof { width: 49%; margin: 0 0 6px 18px; background-color: #eeeeec; padding: 18px 24px; }
-.proof-masthead { color: #111; font-size: 32px; -unity-font-definition: resource("NotoSansSC-Bold"); letter-spacing: 4px; }
-.proof-caption { color: #484848; padding-bottom: 10px; font-size: 15px; border-bottom-width: 2px; border-bottom-color: #111111; }
-.proof-label { color: #303030; font-size: 17px; margin: 14px 0 6px; }
-.duty-station Button.proof-slot { background-color: #dfdfde; color: #585858; border-color: #c0c0bd; font-size: 19px; margin: 0; height: 72px; white-space: normal; }
-.duty-station Button.proof-slot.filled { color: #0c0c0c; background-color: #eeeeec; border-color: #a0a0a0; font-size: 20px; }
-.duty-station Button.proof-slot.drop, .duty-station Button.proof-slot:hover { border-color: #111; background-color: #ccccca; color: #0c0c0c; }
-.proof-ghost { position: absolute; color: #101010; background-color: #ffffff; font-size: 18px; padding: 8px 12px; }
+/* [任务 09c] 编辑。消息来源、稿件正文与右侧校样分层。 */
+.duty-station Button.proof-wire {
+    align-items: stretch;
+    -unity-text-align: middle-left;
+    font-size: 16px;
+    padding: 11px 16px;
+    margin: 0 0 7px;
+    min-height: 82px;
+    background-color: #172330;
+    border-width: 0;
+    border-left-width: 3px;
+    border-left-color: #24364a;
+}
+.proof-wire .wire-source { color: #a9bed2; -unity-text-align: middle-left; font-size: 14px; }
+.proof-wire .wire-fact { white-space: normal; margin-top: 5px; -unity-text-align: middle-left; font-size: 17px; color: #d8e3ed; }
+.duty-station Button.proof-wire:hover,
+.duty-station Button.proof-wire:focus { background-color: #223449; border-left-color: #80c8ed; }
+.duty-station Button.proof-wire.used { border-left-color: #80c8ed; background-color: #1c364b; }
+.proof-wire.used .wire-source { color: #9fdaff; }
+.duty-proof { width: 49%; margin: 0 0 7px 18px; background-color: #172330; border-top-width: 3px; border-top-color: #729cc0; border-radius: 7px; padding: 18px 22px; }
+.proof-masthead { color: #e1eaf4; font-size: 27px; -unity-font-definition: resource("NotoSansSC-Bold"); letter-spacing: 3px; }
+.proof-caption { color: #a6bbcf; padding-bottom: 9px; font-size: 14px; }
+.proof-label { color: #9fd8f6; font-size: 15px; margin: 12px 0 6px; -unity-font-definition: resource("NotoSansSC-Medium"); }
+.duty-station Button.proof-slot {
+    background-color: #101823;
+    color: #a6bbcf;
+    border-width: 0;
+    font-size: 17px;
+    margin: 0;
+    min-height: 70px;
+    white-space: normal;
+}
+.duty-station Button.proof-slot.filled { color: #e1eaf4; background-color: #1c364b; }
+.duty-station Button.proof-slot.drop, .duty-station Button.proof-slot:hover { background-color: #254362; color: #def3ff; }
+.proof-ghost { position: absolute; color: #e1eaf4; background-color: #1c364b; border-width: 1px; border-color: #80c8ed; border-radius: 4px; font-size: 16px; padding: 8px 12px; }
 
-/* Appointment timeline. */
-.service-plan { flex-direction: row; height: 55px; background-color: #121826; border-width: 1px; border-color: #233047; border-radius: 5px; margin: 0 0 14px; }
-.service-empty { -unity-text-align: middle-left; padding: 0 15px; color: #94a3b8; font-size: 17px; }
-.service-block { margin: 0; padding: 0; flex-shrink: 0; -unity-text-align: middle-center; font-size: 17px; color: #0b0f17; }
-.service-block.idle { color: #94a3b8; background-color: #0e1420; }
-.service-block.segment-one { background-color: #38bdf8; }
-.service-block.segment-two { background-color: #22d385; }
-.service-block.segment-late { color: #ffffff; background-color: #dc2626; border-width: 2px; border-color: #fca5a5; }
-.service-header { color: #bdbdbd; font-size: 16px; padding: 7px 16px; }
-.service-col { width: 162px; -unity-text-align: middle-right; }
-.duty-station Button.service-ticket { flex-direction: row; align-items: center; -unity-text-align: middle-left; height: 54px; margin: 0 0 4px; padding: 0 16px 0 12px; border-width: 0; border-left-width: 4px; font-size: 18px; }
-.duty-station Button.service-ticket.queued { border-left-color: #eeeeee; background-color: #303030; }
-.duty-station Button.service-ticket.queued:hover { background-color: #404040; }
-.duty-station Button.service-ticket.late { color: #fefefe; border-left-color: #505050; background-color: #171717; }
+/* [任务 09c] 客户服务排班。标尺按计划的分钟数等分，过时工单保留文字状态。 */
+.service-axis { flex-direction: row; justify-content: space-between; margin-bottom: 6px; }
+.service-time { -unity-font-definition: resource("TerminalMono"); }
+.service-axis .service-time { font-size: 14px; color: #a6bbcf; }
+.service-plan { flex-direction: row; height: 52px; background-color: #0c141e; border-radius: 6px; margin: 0 0 12px; overflow: hidden; }
+.service-empty { -unity-text-align: middle-left; padding: 0 15px; color: #a6bbcf; font-size: 15px; }
+.service-block { margin: 0; padding: 0; flex-shrink: 0; -unity-text-align: middle-center; font-size: 15px; color: #101823; -unity-font-definition: resource("NotoSansSC-Bold"); }
+.service-block.idle { color: #a6bbcf; background-color: #172330; }
+.service-block.segment-one { background-color: #7bb4d9; }
+.service-block.segment-two { background-color: #76bcae; }
+.service-block.segment-late { color: #f9dce0; background-color: #8c3748; }
+.service-header { color: #a6bbcf; font-size: 15px; padding: 6px 16px; }
+.service-col { width: 14%; -unity-text-align: middle-right; }
+.duty-station Button.service-ticket {
+    flex-direction: row;
+    align-items: center;
+    -unity-text-align: middle-left;
+    height: 50px;
+    margin: 0 0 4px;
+    padding: 0 16px 0 13px;
+    border-width: 0;
+    border-left-width: 3px;
+    border-left-color: #273549;
+    background-color: #172330;
+    font-size: 16px;
+}
+.duty-station Button.service-ticket:hover, .duty-station Button.service-ticket:focus { background-color: #21374c; border-left-color: #80c8ed; }
+.duty-station Button.service-ticket.queued { border-left-color: #80c8ed; background-color: #1c364b; color: #dbf2ff; }
+.duty-station Button.service-ticket.queued:hover { background-color: #254362; }
+.duty-station Button.service-ticket.late { color: #f8b4bd; border-left-color: #e58796; background-color: #37232d; }

@@ -1,0 +1,196 @@
+/* [任务 09b / 12] 资讯双栏自适应剩余高度，两侧各自滚动。 */
+.news-root {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-height: 0;
+    align-self: center;
+    width: 96%;
+    max-width: 1560px;
+    padding: 16px 0 12px;
+}
+.press-head, .press-filters, .press-meta, .press-modes, .press-stance, .press-prices, .phone-title {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+}
+.press-head { margin-bottom: 16px; flex-wrap: wrap; }
+.press-heading { font-size: 26px; color: #e0ecf6; -unity-font-definition: resource("NotoSansSC-Bold"); }
+.press-count { font-size: 15px; color: #9cb1c6; margin: 4px 20px 0 12px; flex-grow: 1; }
+.press-filters, .press-modes, .press-stance, .press-prices { flex-wrap: wrap; }
+.press-split { flex-direction: row; min-height: 0; flex-grow: 1; flex-basis: 0; }
+.press-feed { width: 46%; min-height: 0; min-width: 0; flex-grow: 0; margin-right: 18px; }
+.reading-room { min-height: 0; min-width: 0; flex-grow: 1; flex-basis: 0; }
+.press-modes { margin: 0 0 10px; }
+.press-stance { margin: 12px 0 0; }
+.press-stance .press-source { margin-right: 12px; }
+
+/* [任务 09b / 14] 来源、时间和选中状态在同一视线范围。 */
+.screen .news-root Button.press-tab {
+    min-width: 72px;
+    height: 34px;
+    margin: 0 4px 0 0;
+    padding: 4px 15px;
+    color: #afc3d6;
+    background-color: #131f2d;
+    font-size: 15px;
+    border-width: 0;
+    border-radius: 6px;
+}
+.screen .news-root Button.press-tab:hover, .screen .news-root Button.press-tab:focus {
+    background-color: #20374a;
+    color: #d6e7f5;
+}
+.screen .news-root Button.press-tab.is-on { background-color: #223c50; color: #9cd8f4; }
+.screen .news-root Button.press-link { color: #80c8ed; margin-left: 12px; }
+.screen .news-root Button.news-row {
+    height: auto;
+    min-height: 102px;
+    width: 100%;
+    max-width: 100%;
+    margin: 0 0 8px;
+    padding: 14px 18px;
+    align-items: stretch;
+    justify-content: center;
+    flex-shrink: 0;
+    background-color: #101a27;
+    border-width: 0;
+    border-left-width: 3px;
+    border-left-color: #101a27;
+    border-radius: 6px;
+    transition-property: background-color, border-left-color;
+    transition-duration: 0.14s;
+    transition-timing-function: ease-out;
+}
+.screen .news-root Button.news-row:hover, .screen .news-root Button.news-row:focus {
+    background-color: #1b2c3c;
+    border-left-color: #537c9a;
+}
+.screen .news-root Button.news-row.is-current {
+    background-color: #1c3246;
+    border-left-color: #80c8ed;
+}
+.news-row Label { -unity-text-align: middle-left; margin: 0; }
+.press-meta { flex-wrap: wrap; }
+.press-source, .press-when, .press-reaction { font-size: 15px; color: #9eb5c9; }
+.press-meta .press-source { color: #94c4df; }
+.press-meta .press-major { margin: 0 12px; color: #e6ba87; font-size: 14px; }
+.press-meta .press-when { -unity-text-align: middle-right; font-size: 14px; flex-grow: 1; }
+.news-row .press-headline {
+    font-size: 17px;
+    white-space: normal;
+    -unity-font-definition: resource("NotoSansSC-Regular");
+    color: #dbe8f4;
+    margin: 8px 0 6px;
+}
+
+/* [任务 09b / 03] 纸报和手机共用的行情快照与数字排版。 */
+.press-numeric { -unity-font-definition: resource("TerminalMono"); }
+.press-snapshot {
+    margin: 20px 0 0;
+    background-color: #101c28;
+    padding: 16px 20px;
+    border-radius: 8px;
+    flex-shrink: 0;
+}
+.press-prices { margin-top: 8px; }
+.press-prices Label { margin: 0 14px 0 0; font-size: 20px; color: #e0ecf6; }
+.press-prices .press-symbol { font-size: 16px; color: #a5bfd6; }
+.press-prices .press-source { font-size: 16px; color: #93acc3; }
+
+/* [任务 09b] 盘中弹窗限制高度，正文可滚动，阅读页利用全部列宽。 */
+.paper, .phone { background-color: #172330; border-radius: 10px; min-height: 0; flex-shrink: 1; }
+.overlay > .paper, .overlay > .phone { margin: 0 0 14px; max-height: 78%; max-width: 94%; }
+.overlay > .paper { width: 912px; }
+/* [任务 06c/09b] 图表内读报限制列宽和高度，保留独立的返回操作。 */
+.story-reader { width: 850px; max-width: 94%; max-height: 88%; padding: 14px; border-radius: 10px; background-color: var(--panel); }
+.story-reader > .phone, .story-reader > .paper { width: 100%; max-height: 780px; flex-shrink: 1; }
+.overlay > .phone { width: 678px; }
+.reading-room > .paper, .reading-room > .phone { width: 100%; flex-grow: 1; flex-basis: 0; }
+
+/* [任务 09b] 报纸采用暖灰文字与报头双线，保留暗色阅读环境。 */
+.paper { padding: 24px 34px; background-color: #19232e; }
+.press-mast {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    padding: 0 0 12px;
+    border-bottom-width: 2px;
+    border-bottom-color: #9a8e7d;
+    flex-shrink: 0;
+}
+.masthead { font-size: 32px; color: #e7d9bc; -unity-font-definition: resource("NotoSansSC-Bold"); }
+.press-en { font-size: 13px; color: #c9bc9f; letter-spacing: 1.35px; }
+.press-imprint {
+    margin: 3px 0 16px;
+    border-top-width: 1px;
+    border-top-color: #6f6e6a;
+    padding-top: 10px;
+    font-size: 15px;
+    color: #b7c6d3;
+    white-space: normal;
+}
+.byline { font-size: 16px; margin: 10px 0 4px; color: #dec299; white-space: normal; }
+.lead {
+    font-size: 24px;
+    -unity-font-definition: resource("NotoSansSC-Bold");
+    color: #e2e9ee;
+    white-space: normal;
+    margin: 8px 0 14px;
+}
+.article-text { font-size: 17px; color: #c3d2de; white-space: normal; margin: 7px 0; }
+.reading-room .article-text { font-size: 18px; }
+
+/* [任务 09b] 手机动态采用轻量状态栏，头像和双向对话气泡区分消息与编辑跟帖。 */
+.phone { padding: 18px 24px 24px; }
+.phone-status, .phone-signal { flex-direction: row; align-items: center; flex-shrink: 0; }
+.phone-status .press-numeric { font-size: 16px; flex-grow: 1; color: #bcd3e6; }
+.phone-signal { align-items: flex-end; margin-right: 8px; }
+.phone-signal-bar { width: 3px; margin-left: 2px; background-color: #b3ccde; border-radius: 1px; }
+.phone-battery {
+    width: 25px;
+    height: 13px;
+    padding: 2px;
+    border-radius: 3px;
+    border-width: 1px;
+    border-color: #abc6da;
+}
+.phone-charge { flex-grow: 1; width: 84%; background-color: #9ac4df; border-radius: 1px; }
+.phone-terminal { width: 2px; height: 6px; margin-left: 1px; background-color: #abc6da; }
+.phone-title { margin: 14px 0; padding: 0 0 14px; border-bottom-width: 1px; border-bottom-color: #2d4051; }
+.phone-channel { font-size: 23px; color: #d9e8f4; -unity-font-definition: resource("NotoSansSC-Bold"); margin-right: 16px; }
+.phone-title .press-source { white-space: normal; }
+.phone-time { margin: 4px 0 0; font-size: 15px; color: #9eb2c5; white-space: normal; -unity-text-align: middle-center; }
+.phone-message { flex-direction: row; align-items: flex-start; flex-shrink: 0; margin-top: 22px; }
+.phone-message.is-reply { flex-direction: row-reverse; }
+.phone-portrait {
+    width: 42px;
+    height: 42px;
+    border-radius: 21px;
+    background-color: #2c5067;
+    align-items: center;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+.phone-person { flex-shrink: 0; margin-top: 7px; width: 14px; height: 14px; border-radius: 7px; background-color: #abdbf2; }
+.phone-shoulders { margin-top: 2px; width: 30px; height: 30px; border-radius: 15px; background-color: #abdbf2; flex-shrink: 0; }
+.phone-message.is-reply .phone-portrait { background-color: #244948; }
+.phone-message.is-reply .phone-person, .phone-message.is-reply .phone-shoulders { background-color: #97d1bf; }
+.phone-content { max-width: 79%; margin: 0 12px; }
+.phone-person-name { color: #a8c4d8; font-size: 15px; margin: 0 0 6px; }
+.phone-message.is-reply .phone-person-name { -unity-text-align: middle-right; color: #a7cabe; }
+.phone-bubble {
+    border-radius: 4px 13px 13px 13px;
+    white-space: normal;
+    font-size: 18px;
+    color: #dcf0fd;
+    background-color: #23445b;
+    padding: 14px 18px;
+}
+.phone-message.is-reply .phone-bubble {
+    border-radius: 13px 4px 13px 13px;
+    font-size: 17px;
+    background-color: #213c3f;
+    color: #c9e2df;
+}
+.phone-metric { margin: 16px 0 0; color: #a8c1d7; font-size: 15px; white-space: normal; -unity-text-align: middle-center; }

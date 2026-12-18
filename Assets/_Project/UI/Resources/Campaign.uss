@@ -1,40 +1,153 @@
-.screen .mission-strip { flex-direction: row; align-items: center; height: 40px; flex-shrink: 0; padding: 0 8px 0 13px; margin-bottom: 3px; border-left-width: 3px; border-left-color: #d7e0ed; background-color: #191b1f; }
-.mission-title { flex-shrink: 0; padding-right: 16px; border-right-width: 1px; border-right-color: #556272; font-size: 16px; color: white; -unity-font-definition: resource("NotoSansSC-Medium"); margin-right: 18px; }
-.mission-line { flex-grow: 1; flex-basis: 0; min-width: 0; font-size: 15px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.screen .mission-strip .btn { flex-grow: 0; flex-shrink: 0; flex-basis: auto; padding: 0 15px; margin-left: 9px; height: 30px; min-width: 78px; font-size: 15px; background-color: #303741; border-color: #47515e; }
-.screen .mission-strip .btn:hover { background-color: #454f60; color: white; }
-.screen .mission-strip .urgent-action { background-color: #ffe09f; color: #16181d; }
-.mission-actions { flex-direction: row; flex-shrink: 0; margin: 8px 0; }
-.screen .mission-actions Button { flex-grow: 1; flex-basis: 0; min-height: 42px; font-size: 17px; white-space: normal; margin: 4px; }
-.screen .mission-actions Button.mission-choice { min-height: 102px; background-color: #202936; border-color: #5b718b; color: white; border-width: 1px; padding: 13px 17px; -unity-text-align: middle-left; }
-.screen .mission-actions Button.mission-choice:hover { background-color: #343f4f; border-color: white; }
-.screen Button.more-link { margin: 6px 0; padding: 11px 16px; border-color: #374253; background-color: #202733; color: #fff; font-size: 17px; }
-.screen Button.more-link:hover { background-color: #343f4f; border-color: #c3cbd5; }
-.mission-section { font-size: 22px; margin: 6px 0 11px; color: white; -unity-font-definition: resource("NotoSansSC-Medium"); white-space: normal; }
-.mission-copy { font-size: 17px; color: #d5dce5; white-space: normal; margin: 5px 0 12px; }
-.mission-goal { font-size: 17px; margin: 2px 0; padding: 9px 13px; background-color: #292927; color: #ffe09f; white-space: normal; }
-.mission-goal.met { background-color: #182327; color: #c9e4db; }
-.screen .board-row .wordmark { color: #ffffff; }
-.screen .board-row .btn.is-on, .screen .board-row .btn.is-on:hover { background-color: #f0f2f5; color: #11151c; border-color: #f0f2f5; }
-.screen .board-row .btn { color: #c7cdd6; }
-.screen .status { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.journal-tabs { flex-direction: row; flex-shrink: 0; align-items: center; margin: 5px 0 16px; }
-.journal-tabs .mission-section { margin-right: 30px; }
-.screen .journal-tabs Button { margin: 0 10px 0 0; font-size: 17px; min-height: 39px; padding: 3px 22px; }
-.mission-question { font-size: 25px; color: white; white-space: normal; margin: 3px 0 18px; }
+/* [任务 04] 单排导航内的动态目标，极长文案可通过“目标”展开。 */
+.mission-strip { flex-direction: row; align-items: center; flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 0; margin: 0 12px; }
+.mission-title { flex-shrink: 0; font-size: 13px; color: var(--accent); margin-right: 10px; }
+.mission-line { flex-grow: 1; flex-basis: 0; min-width: 0; font-size: 13px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.screen .board-row .mission-strip .btn { flex-shrink: 0; margin-left: 6px; height: 30px; min-width: 54px; font-size: 13px; color: var(--accent); background-color: var(--raised); }
+.screen .board-row .mission-strip .urgent-action { color: #ffcf83; background-color: #3a2f21; }
+/* [任务 09c] 弹窗操作按钮右对齐紧凑排列，剧情双选卡片保留双列宽 */
+.mission-actions {
+    flex-direction: row;
+    justify-content: flex-end;
+    flex-shrink: 0;
+    margin: 10px 0 4px;
+}
+.screen .mission-actions Button {
+    flex-grow: 0;
+    flex-shrink: 0;
+    min-width: 128px;
+    max-width: 240px;
+    min-height: 38px;
+    font-size: 15px;
+    white-space: normal;
+    margin: 4px 0 4px 10px;
+}
+/* [任务 10b] 家庭抉择双选卡：高对比悬浮双列 */
+.screen .mission-actions Button.mission-choice {
+    flex-grow: 1;
+    flex-basis: 0;
+    max-width: 520px;
+    min-height: 96px;
+    background-color: #141c28;
+    border-color: #2a3a50;
+    border-top-color: #3a506d;
+    color: #e7eff8;
+    border-width: 1px;
+    border-left-width: 3px;
+    border-left-color: var(--accent);
+    padding: 14px 18px;
+    margin: 4px 6px 4px 0;
+    -unity-text-align: middle-left;
+}
+.screen .mission-actions Button.mission-choice:hover { background-color: #1a2638; border-color: var(--accent); }
+
+.screen Button.more-link {
+    margin: 5px 0;
+    padding: 10px 16px;
+    border-color: #253142;
+    background-color: #141b24;
+    color: #e2e8f0;
+    font-size: 15px;
+}
+.screen Button.more-link:hover { background-color: #1b2533; border-color: var(--accent); }
+.mission-section { font-size: 19px; margin: 8px 0 10px; color: #e7eff8; -unity-font-definition: resource("NotoSansSC-Medium"); white-space: normal; }
+.mission-copy { font-size: 15px; color: #cbd5e1; white-space: normal; margin: 4px 0 10px; }
+
+/* [任务 10b] 先展示场景与可选方案，再按需展示完整门槛。 */
+.story-opening { flex-direction: row; margin-bottom: 8px; }
+.story-opening .story-art { width: 300px; height: 200px; }
+.story-narrative { flex-grow: 1; flex-basis: 0; justify-content: center; padding: 0 28px; }
+.story-narrative .headline { white-space: normal; }
+.story-narrative .mission-copy { font-size: 17px; }
+.mission-goal { font-size: 15px; color: #e6cc9d; margin: 3px 0; padding: 8px 12px; background-color: var(--raised); border-radius: 4px; white-space: normal; }
+.mission-goal.met { color: #91d6c3; }
+
+/* [任务 10a/14] 章节网格按可用宽度换行，场景来自同一套六格图集。 */
+.era-grid { flex-direction: row; flex-wrap: wrap; padding: 8px 0; }
+.chapter-card { width: 19%; margin: 0 0.5% 12px; background-color: var(--raised); border-radius: 8px; overflow: hidden; transition-property: background-color; transition-duration: 140ms; }
+.chapter-card:hover { background-color: var(--hover); }
+.era-scene { height: 202px; flex-shrink: 0; overflow: hidden; }
+.story-art { width: 100%; height: 100%; border-radius: 6px; }
+.era-copy { padding: 14px 16px 4px; flex-grow: 1; }
+.era-date { color: var(--accent); font-size: 16px; -unity-font-definition: resource("NotoSansSC-Medium"); }
+.era-1929 .era-date { color: #e5bf8b; }
+.era-2017 .era-date { color: #edac77; }
+.era-2000 .era-date { color: #79cbb8; }
+.era-2100 .era-date { color: #f3a295; }
+.era-title { color: #e7eff8; font-size: 22px; margin: 4px 0 10px; -unity-font-definition: resource("NotoSansSC-Medium"); }
+.era-intro { color: #bccedf; font-size: 15px; white-space: normal; margin-bottom: 10px; }
+.era-footer { flex-direction: row; align-items: center; justify-content: space-between; padding: 0 14px 12px; }
+.screen .era-footer Button { height: 36px; min-width: 90px; }
+.era-rules { padding: 14px 16px; background-color: #14202d; border-radius: 6px; color: var(--ink); font-size: 15px; white-space: normal; flex-shrink: 0; }
+/* [任务 12] 手记二级分段栏 */
+.journal-tabs {
+    flex-direction: row;
+    flex-shrink: 0;
+    align-items: center;
+    margin: 4px 0 14px;
+    padding: 4px 6px;
+    background-color: #0e131a;
+    border-radius: 6px;
+}
+.journal-tabs .mission-section { margin: 0 22px 0 8px; }
+.screen .journal-tabs Button {
+    margin: 0 4px 0 0;
+    font-size: 14px;
+    min-height: 32px;
+    padding: 3px 16px;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    color: var(--muted);
+}
+.screen .journal-tabs Button:hover { background-color: #18212e; color: #e7eff8; }
+.screen .journal-tabs Button.is-on { background-color: #162638; color: var(--accent); border-width: 0; border-color: #0284c7; }
+
+.mission-question { font-size: 22px; color: #e7eff8; white-space: normal; margin: 4px 0 14px; -unity-font-definition: resource("NotoSansSC-Medium"); }
 .case-board { flex-direction: row; flex-shrink: 0; margin-bottom: 12px; }
-.case-rail { width: 27%; margin-right: 20px; }
-.screen Button.case-folder { flex-grow: 1; min-height: 95px; white-space: normal; background-color: #20262f; border-width: 1px; border-color: #38404a; color: #e6e9ec; padding: 10px 22px; font-size: 18px; -unity-text-align: middle-left; margin: 0 0 8px; }
-.screen Button.case-folder:hover { border-color: #f0cf83; }
-.screen Button.case-folder.is-on { background-color: #332e24; border-color: #e4c283; color: #ffe3aa; }
-.case-document { background-color: #f0ece4; padding: 22px 32px; flex-basis: 0; flex-grow: 1; border-radius: 5px; margin-bottom: 8px; }
-.case-head { font-size: 17px; color: #665747; border-bottom-width: 1px; border-bottom-color: #afa493; padding-bottom: 11px; }
-.case-body { font-size: 23px; white-space: normal; color: #131516; margin: 12px 0 15px; }
-.case-compare { font-size: 17px; color: #4c443d; margin: 3px 0 9px; white-space: normal; }
-.screen .case-document Button.case-mark { background-color: #f7f5f2; color: #222222; border-color: #b9b5ad; }
-.screen .case-document Button.case-mark.is-on, .screen .case-document Button.case-mark:hover { background-color: #24262a; color: white; }
+.case-rail { width: 22%; margin-right: 18px; }
+.screen Button.case-folder {
+    flex-grow: 1;
+    min-height: 86px;
+    white-space: normal;
+    background-color: #111720;
+    border-width: 0;
+    border-color: #1f2a38;
+    color: #cbd5e1;
+    padding: 10px 18px;
+    font-size: 15px;
+    -unity-text-align: middle-left;
+    margin: 0 0 8px;
+    transition-property: border-color, background-color;
+    transition-duration: 0.14s;
+}
+.screen Button.case-folder:hover { border-color: var(--accent); background-color: #161f2c; }
+.screen Button.case-folder.is-on { background-color: var(--active); border-color: var(--accent); border-left-width: 4px; color: #b8e4fa; }
+
+/* [任务 09a] 证据档案及交叉核验。 */
+.case-document {
+    background-color: #141a23;
+    border-width: 0;
+    border-color: #243042;
+    border-top-width: 3px;
+    border-top-color: var(--accent);
+    padding: 20px 28px;
+    flex-basis: 0;
+    flex-grow: 1;
+    border-radius: 6px;
+    margin-bottom: 8px;
+}
+.case-head { font-size: 14px; color: var(--accent); border-bottom-width: 1px; border-bottom-color: #243042; padding-bottom: 10px; }
+.case-body { font-size: 20px; white-space: normal; color: #e7eff8; margin: 12px 0 14px; -unity-font-definition: resource("NotoSansSC-Medium"); }
+.case-compare { font-size: 15px; color: var(--muted); margin: 4px 0 8px; white-space: normal; }
+.screen .case-document Button.case-mark { background-color: #18212e; color: #cbd5e1; border-color: #2c3b52; border-width: 0; }
+.screen .case-document Button.case-mark:hover { background-color: #212e40; color: #ffffff; border-color: var(--accent); }
+.screen .case-document Button.case-mark.is-on { background-color: #162638; color: var(--accent); border-color: #0284c7; }
+
 .screen #journal .bare-field { margin: 8px 0; min-height: 35px; }
 .screen .outlook-heading { margin-right: 18px; }
-.screen .ticket .trade-response { white-space: normal; flex-shrink: 0; margin-top: 4px; padding: 4px 8px; font-size: 15px; background-color: #252c35; }
-.screen .review-title { color: #f5f5f5; font-size: 22px; -unity-font-definition: resource("NotoSansSC-Medium"); }
-.screen .review-details { font-size: 18px; color: #e8ecf1; -unity-paragraph-spacing: 4px; }
+.screen .ticket .trade-response { white-space: normal; flex-shrink: 0; margin-top: 4px; padding: 5px 8px; font-size: 13px; background-color: #141d29; border-left-width: 2px; border-left-color: var(--accent); }
+.screen .review-title { color: #e7eff8; font-size: 20px; -unity-font-definition: resource("NotoSansSC-Medium"); }
+.screen .review-details { font-size: 16px; color: #cbd5e1; -unity-paragraph-spacing: 4px; }
+/* [任务 12] 取证时间轴与个人标注。 */
+.case-timeline { width: 26%; margin: 0 0 8px 16px; padding: 20px; background-color: var(--panel); border-radius: 6px; }
+.case-step { margin: 8px 0 0; padding: 10px; background-color: var(--raised); border-radius: 4px; white-space: normal; color: var(--muted); }
+.case-step.released { color: var(--accent); }

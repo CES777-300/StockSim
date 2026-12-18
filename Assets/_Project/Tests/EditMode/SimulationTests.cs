@@ -60,6 +60,33 @@ namespace StockSim.Tests
         }
 
         [Test]
+        public void OrderBook_EatenDepthRefillsGraduallyNotInstantly()
+        {
+            GameSimulation sim = GameSimulation.Start(Universe());
+            Book book = sim.FindBook(sim.ActiveTicker);
+            OrderBook live = sim.EnsureLiveOrderBook();
+            int asks = 0;
+            foreach (var level in live.Asks) asks += level.Quantity;
+            Assert.Greater(asks, 0);
+
+            sim.ConsumeBookLiquidity(Side.Buy, asks / 2 + 1);
+            Assert.Less(book.AskDepthHealth, 0.6f, "扫掉一半卖盘深度，健康度要差不多腰斩");
+            float hurt = book.AskDepthHealth;
+            int lowWater = 0;
+            foreach (var level in sim.EnsureLiveOrderBook().Asks) lowWater += level.Quantity;
+            Assert.Less(lowWater, asks, "被吃掉的档位当下是真的没了");
+
+            sim.Tick();
+            sim.EnsureLiveOrderBook();
+            Assert.Greater(book.AskDepthHealth, hurt, "过一分钟回填一部分");
+            Assert.Less(book.AskDepthHealth, 1f, "但下一分钟不会满血复活");
+
+            for (int i = 0; i < 5; i++) sim.Tick();
+            sim.EnsureLiveOrderBook();
+            Assert.AreEqual(1f, book.AskDepthHealth, "几分钟后深度自愈");
+        }
+
+        [Test]
         public void Price_DoesNotCrossDailyLimit()
         {
             SimConfig config = FlatConfig();

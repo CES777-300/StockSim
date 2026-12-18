@@ -49,6 +49,10 @@ namespace StockSim.Core
         public int OrderId;
         public int TradingDayIndex;
         public int MinuteOfDay;
+        // 下单时刻（不是成交时刻）。事件响应只认消息发布后才下的单：
+        // 提前挂好的限价单碰巧在消息日成交，不算数。市价/立即成交单 = 成交时刻。
+        public int PlacedDay = -1;
+        public int PlacedMinute = -1;
         public Side Side;
         public int Quantity;
         public Money Price;

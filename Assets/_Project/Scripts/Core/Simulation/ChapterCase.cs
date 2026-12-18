@@ -44,6 +44,9 @@ namespace StockSim.Core
         internal Finding Yes, No;
         internal Report[] Reports;
         internal int[] LegacyDeltas;
+        // 考试大纲不再全统一：截稿（公告）日和三份材料的投递日都可按章配置。
+        internal int VerdictDay = 5;
+        internal int[] ClueDays = { 1, 2, 3 };
 
         static int Number(JsonValue row, string key) => row.Require(key).AsInt();
         static string Text(JsonValue row, string key)
@@ -64,12 +67,20 @@ namespace StockSim.Core
                 Correction = row.Has("correction") ? Text(row, "correction") : "",
                 Yes = Finding.Read(row.Require("yes")), No = Finding.Read(row.Require("no")),
                 Reports = row.Require("reports").Array.ConvertAll(Report.Read).ToArray(),
-                LegacyDeltas = row.Require("legacyDeltas").Array.ConvertAll(v => v.AsInt()).ToArray()
+                LegacyDeltas = row.Require("legacyDeltas").Array.ConvertAll(v => v.AsInt()).ToArray(),
+                VerdictDay = row.Has("verdictDay") ? Number(row, "verdictDay") : 5,
+                ClueDays = row.Has("clueDays")
+                    ? row.Require("clueDays").Array.ConvertAll(v => v.AsInt()).ToArray()
+                    : new[] { 1, 2, 3 }
             };
             if (dossier.Issuer < 0 || dossier.Issuer >= 3 || dossier.Reports.Length != 3 ||
                 dossier.LegacyDeltas.Length != 3 || dossier.Yes.Check == dossier.No.Check ||
                 dossier.Yes.Release == dossier.No.Release || dossier.Yes.Delta <= 0 || dossier.No.Delta >= 0)
                 throw new InvalidDataException(dossier.Title + " 的公司、报道或核验分支无效");
+            if (dossier.ClueDays.Length != 3 || dossier.ClueDays[0] < 1 ||
+                dossier.ClueDays[1] <= dossier.ClueDays[0] || dossier.ClueDays[2] <= dossier.ClueDays[1] ||
+                dossier.ClueDays[2] >= dossier.VerdictDay || dossier.VerdictDay < 3)
+                throw new InvalidDataException(dossier.Title + " 的调查材料排期无效：材料须递增且早于截稿日");
             return dossier;
         }
 
@@ -108,9 +119,30 @@ namespace StockSim.Core
     {
         ChapterCase ActiveInquiry => CampaignV3 ? Chapter?.Inquiry : null;
 
+        // 最终公告的实际发布分钟（含种子抖动）。截稿提醒必须锚定它，
+        // 不能再用写死的 630：公告提前发布时，固定提醒会比收卷还晚。
+        int _caseReleaseMinute = 630;
+        int _caseVerdictDay = 5;
+        // 三份材料的计划投递日（RunDay，1 起）与计划分钟，供手记页预告排期。
+        readonly int[] _caseClueDays = { 1, 2, 3 };
+        readonly int[] _caseClueMinutes = { 605, 635, 795 };
+
+        /// <summary>截稿时间 = 公告发布时刻。公告一见报，提交通道即关闭。</summary>
+        public int CaseDeadlineMinute => _caseReleaseMinute;
+        public string CaseDeadlineText => (_caseReleaseMinute / 60) + ":" + (_caseReleaseMinute % 60).ToString("00");
+        /// <summary>截稿（公告）所在的章节交易日。</summary>
+        public int CaseVerdictDay => _caseVerdictDay;
+        /// <summary>第 index 份材料（0..2）计划投递的章节交易日。</summary>
+        public int CaseClueDay(int index) => _caseClueDays[Math.Max(0, Math.Min(2, index))];
+        public string CasePlanText(int index)
+            => "第 " + _caseClueDays[index] + " 日   " +
+               (_caseClueMinutes[index] / 60).ToString("00") + ":" + (_caseClueMinutes[index] % 60).ToString("00");
+
         void SetupChapterCase()
         {
             var inquiry = Chapter.Inquiry;
+            if (inquiry.VerdictDay > Chapter.Days)
+                throw new InvalidDataException(Chapter.Title + " 的截稿日超出章节长度");
             var subject = _books[inquiry.Issuer];
             CaseTitle = inquiry.Title;
             CaseCompany = subject.Name;
@@ -118,22 +150,35 @@ namespace StockSim.Core
             var draw = new PcgRandom(MarketBooks.MixSeed(Seed, "dossier/" + Chapter.Id));
             _trueBid = draw.Range(0, 2) == 1;
             var finding = _trueBid ? inquiry.Yes : inquiry.No;
+            _caseVerdictDay = inquiry.VerdictDay;
+            int releaseDay = inquiry.VerdictDay - 1; // Issue 的 day 为 0 起偏移
             void Issue(int day, int minute, string text, int delta)
             {
+                if (day == releaseDay)
+                    _caseReleaseMinute = minute;
                 _news.Events.Events.Add(new NewsEvent
                 {
                     TradingDayIndex = _firstDay + day, MinuteOfDay = minute, Ticker = subject.Ticker,
-                    Headline = text, FairDeltaBps = delta, Metric = "市场情绪", Major = day == 4,
+                    Headline = text, FairDeltaBps = delta, Metric = "市场情绪", Major = day == releaseDay,
                     ArchetypeId = "case:" + day
                 });
             }
 
             // The first three clippings are evidence, not a direction indicator.
             // Only the independent release gives the market a signed surprise.
-            Issue(0, 605, inquiry.Lead, 0);
-            Issue(1, 635, inquiry.Rule, 0);
-            Issue(2, 795, finding.Check, 0);
-            Issue(4, 630, finding.Release, finding.Delta);
+            // 投递时间按种子在 ±15 分钟内抖动：玩家背不下时间表，且始终落在交易时段里。
+            // 材料排期与截稿日都由章节数据驱动，十份考卷不再共用同一张大纲。
+            var clock = new PcgRandom(MarketBooks.MixSeed(Seed, "dossier-times/" + Chapter.Id));
+            int Jitter() => clock.Range(-15, 16);
+            int[] minutes = { 605, 635, 795 };
+            string[] clippings = { inquiry.Lead, inquiry.Rule, finding.Check };
+            for (int i = 0; i < 3; i++)
+            {
+                _caseClueDays[i] = inquiry.ClueDays[i];
+                _caseClueMinutes[i] = minutes[i] + Jitter();
+                Issue(inquiry.ClueDays[i] - 1, _caseClueMinutes[i], clippings[i], 0);
+            }
+            Issue(releaseDay, 630 + Jitter(), finding.Release, finding.Delta);
         }
 
         public string CaseGuide => ActiveInquiry?.Guide ?? "对照消息来源、当事方的回应和第三日的独立材料。";
@@ -141,7 +186,7 @@ namespace StockSim.Core
         {
             get
             {
-                if (ActiveInquiry == null || !Chapter.Theme || Clues.Count < 4 || !Verdict.HasValue || RunDay < 6) return "";
+                if (ActiveInquiry == null || !Chapter.Theme || Clues.Count < 4 || !Verdict.HasValue || RunDay < _caseVerdictDay + 1) return "";
                 return Solved ? ActiveInquiry.Credit : ActiveInquiry.Correction;
             }
         }
@@ -156,8 +201,22 @@ namespace StockSim.Core
                 var inquiry = ActiveInquiry;
                 return status + (inquiry == null ? Clues[3].Headline
                     : (_trueBid ? inquiry.Yes : inquiry.No).Consequence) +
-                    (CaseLetter.Length == 0 ? "" : "\n第六日来信    " + CaseLetter);
+                    (CaseLetter.Length == 0 ? "" : "\n第 " + (_caseVerdictDay + 1) + " 日来信    " + CaseLetter) +
+                    (CaseReward.Units > 0 ? "\n案件奖励    调研费返还加线人奖金共 " + CaseReward.ToYuanString() + " 元已入账。" : "");
             }
+        }
+
+        /// <summary>案件答对的实际奖励：全额调研费返还 + 固定线人奖金。结算时一次性入账。</summary>
+        public Money CaseReward { get; private set; }
+
+        // 答对才有钱：全额退还本章调研费，另发一笔线人奖金。答错、放弃或没提交都一分没有。
+        internal void ApplyCaseRewardIfDue()
+        {
+            if (_caseRewardPaid || !CampaignV3 || Chapter?.Inquiry == null || !Solved)
+                return;
+            _caseRewardPaid = true;
+            CaseReward = Money.FromUnits(_researchPaidUnits) + Money.FromYuan(3000);
+            Inject(CaseReward);
         }
 
         // Evidence tags are dated personal annotations. The existing note

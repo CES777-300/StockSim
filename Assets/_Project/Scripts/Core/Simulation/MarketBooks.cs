@@ -376,6 +376,12 @@ namespace StockSim.Core
         public int BookClockKey = -1;
         public int LimitUpSealShares;
         public int LimitDownSealShares;
+        /// <summary>盘口健康度（0-1）：市价大单真实打掉的深度不会下一分钟满血复活，每分钟只回填约四分之一。</summary>
+        public float BidDepthHealth = 1f, AskDepthHealth = 1f;
+        /// <summary>上一分钟重建时记载的合成流动性总量（不含玩家挂单），用于按吃掉比例扣健康度。</summary>
+        public int SyntheticBidShares, SyntheticAskShares;
+        /// <summary>深度回填的水位戳（绝对分钟 = 交易日 × 1440 + 分钟）：回填按真实经过的分钟数算，不看盘口被刷新几次。</summary>
+        public int DepthRecoverStamp = -1;
 
         public static int QuoteChangeBps(long diffUnits, long previousUnits) =>
             previousUnits <= 0 ? 0 : (int)Money.DivRound(diffUnits * 10000L, previousUnits);

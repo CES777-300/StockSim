@@ -11,6 +11,8 @@ namespace StockSim.Unity
     {
         string _page = "home", _receipt = "";
         bool _error;
+        // [任务 08] 保留一次会话内用户对屏幕键盘的偏好。
+        bool _showKeypad;
         BankVault Vault => _sim.Vault(_bank.Id);
         Color Brand => BankIdentity.Accent(_bank.Id);
 
@@ -28,15 +30,19 @@ namespace StockSim.Unity
             var housing = Desk.Box("atm");
             housing.name = "bank-atm-" + _bank.Id;
             Root.Add(housing);
+            // [任务 07 / 08] 行徽与文字并列，品牌色仅用于细分隔、余额卡和原有实体键。
             var mast = Desk.Box("bn-mast");
             mast.style.borderBottomColor = Brand;
             var back = Desk.Box("atm-wing");
             back.Add(Action("‹   返回银行大厅", Back, "bank-back"));
             mast.Add(back);
-            mast.Add(Plate(_bank, 208));
+            mast.Add(BankIdentity.Badge(_bank.Id, _bank.Name));
             var identity = Desk.Box("atm-wing");
             identity.Add(Text("ATM   /   " + _bank.Id.ToUpperInvariant() + "   " + CountryLabel(_bank.CountryName), "bn-clock"));
-            identity.Add(Text(_sim.Clock.Date + "     " + _sim.Clock.TimeText, "bn-clock"));
+            // [任务 03] 日期和时间保留独立数字列。
+            var clock = Text(_sim.Clock.Date + "   " + _sim.Clock.TimeText, "bn-clock");
+            clock.AddToClassList("bn-tabular");
+            identity.Add(clock);
             mast.Add(identity);
             housing.Add(mast);
 
@@ -143,7 +149,11 @@ namespace StockSim.Unity
             card.style.backgroundColor = Brand;
             card.Add(Etching(_sim.BankBook.Banks.IndexOf(_bank)));
             card.Add(Text(_bank.Name + "    /    存款余额（元）","bn-white"));
-            card.Add(Text(v.Balance.ToYuanString(),"bn-balance"));
+            var bal = Text(v.Balance.ToYuanString(), "bn-balance");
+            // [任务 03] ATM 余额等宽字体左对齐显示
+            bal.AddToClassList("bn-tabular");
+            bal.style.unityTextAlign = TextAnchor.MiddleLeft;
+            card.Add(bal);
             card.Add(Text("可用存款    " + Cash(v.Available) + "         账户状态    " + v.Status,"bn-white"));
             center.Add(card);
 
@@ -231,8 +241,16 @@ namespace StockSim.Unity
                 var row = Desk.Box(header ? "bn-headline" : "bn-line");
                 row.Add(Text(day,"bn-day"));
                 row.Add(Text(title,"bn-memo"));
-                row.Add(Text(movement, "bn-number"));
-                row.Add(Text(after, "bn-number"));
+                var mv = Text(movement, "bn-number");
+                var af = Text(after, "bn-number");
+                // [任务 03] 纯数字列用等宽字形，列头和破折号按中文排版。
+                if (!header)
+                {
+                    if (movement != "—") mv.AddToClassList("bn-tabular");
+                    af.AddToClassList("bn-tabular");
+                }
+                row.Add(mv);
+                row.Add(af);
                 target.Add(row);
             }
             Line("交易日","业务", "收支（元）","余额（元）",true);
@@ -402,23 +420,44 @@ namespace StockSim.Unity
                 box.Add(destination);
             }
 
+            // [任务 08] 直接键入、快捷金额与可展开数字键盘共用同一金额。
             var inputs = Desk.Box("atm-inputs");
             var fields = Desk.Box("atm-fields");
             inputs.Add(fields);
             box.Add(inputs);
-            var message = Text("", "bn-copy");
+            const string help = "支持键盘输入，最多两位小数。";
+            var message = Text(needsAmount ? help : "", "bn-feedback");
             TextField amount = null;
             if (needsAmount)
             {
-                fields.Add(Text(caption, "bn-field-label"));
+                var keypad = Desk.Box("atm-pad");
+                keypad.name = "bank-keypad";
+                var title = Desk.Box("bn-entry-label");
+                title.Add(Text(caption, "bn-field-label"));
+                var toggle = new Button { name = "bank-keypad-toggle" };
+                toggle.AddToClassList("bn-key-toggle");
+                title.Add(toggle);
+                fields.Add(title);
+                void ApplyKeypad()
+                {
+                    keypad.style.display = _showKeypad ? DisplayStyle.Flex : DisplayStyle.None;
+                    toggle.text = _showKeypad ? "收起数字键盘" : "显示数字键盘";
+                    toggle.EnableInClassList("is-on", _showKeypad);
+                }
+                toggle.clicked += () =>
+                {
+                    _showKeypad = !_showKeypad;
+                    ApplyKeypad();
+                };
+                ApplyKeypad();
                 amount = new TextField { name = "bank-amount", maxLength = 18 };
                 amount.AddToClassList("bare-field");
                 amount.AddToClassList("bn-money");
-                amount.textEdition.placeholder = "请输入金额，最多两位小数";
+                amount.textEdition.placeholder = "0.00";
                 fields.Add(amount);
-                var quick = Desk.Box("bn-row");
+                var quick = Desk.Box("bn-quick");
                 foreach (var value in new[] { "100", "1000", "5000", "10000" })
-                    quick.Add(Action(value, () => amount.value = value));
+                    quick.Add(Action(value, () => amount.value = value, "bank-quick-" + value, "bn-amount"));
                 if (action == VaultAction.Deposit || action == VaultAction.Transfer || action == VaultAction.Withdraw)
                 {
                     var all = action == VaultAction.Deposit ? _sim.BankCashAvailable : Money.FromUnits(spendable);
@@ -426,9 +465,7 @@ namespace StockSim.Unity
                 }
                 if (action == VaultAction.Goal || action == VaultAction.Limit)
                     quick.Add(Action("清除", () => amount.value = "0"));
-                quick.style.flexWrap = Wrap.Wrap;
                 fields.Add(quick);
-                var keypad = Desk.Box("atm-pad");
                 foreach (string digit in new[] { "1","2","3","4","5","6","7","8","9",".","0","退格" })
                     keypad.Add(Action(digit, () =>
                     {
@@ -440,18 +477,30 @@ namespace StockSim.Unity
                 inputs.Add(keypad);
                 amount.RegisterValueChangedCallback(e =>
                 {
+                    // [任务 08] 提交前区分空值、格式错误、限额和实际到账余额。
+                    message.RemoveFromClassList("is-warning");
+                    if (string.IsNullOrWhiteSpace(e.newValue)) { message.text = help; return; }
+                    if (!TryAmount(e.newValue, out long n))
+                    {
+                        message.AddToClassList("is-warning");
+                        message.text = "请输入有效的非负金额，最多两位小数。";
+                        return;
+                    }
                     message.text = "";
-                    if (!TryAmount(e.newValue,out long n)) return;
                     if (action == VaultAction.Transfer || action == VaultAction.Withdraw)
                     {
+                        message.EnableInClassList("is-warning", n > spendable);
                         if (n > v.Available.Units) message.text = "申请金额超过本行可用余额。";
                         else if (v.DailyLimit.Units > 0 && n > v.Remaining.Units)
                             message.text = "超出今日剩余额度，继续提交将暂停本行收付并进入柜员复核。";
                         else message.text = "办理后本行余额    " + Cash(v.Balance - Money.FromUnits(n));
                     }
                     if (action == VaultAction.Deposit)
+                    {
+                        message.EnableInClassList("is-warning", n > _sim.BankCashAvailable.Units);
                         message.text = n > _sim.BankCashAvailable.Units ? "可存交易现金不足。" :
                             "存入后本行余额    " + Cash(v.Balance + Money.FromUnits(n));
+                    }
                 });
             }
             fields.Add(message);
@@ -459,19 +508,20 @@ namespace StockSim.Unity
             {
                 if (needsTarget && (destination.index < 0 || destination.index >= ids.Count))
                 {
+                    message.AddToClassList("is-warning");
                     message.text = "请先选择收款银行。";
                     return;
                 }
                 long units = 0;
                 if (needsAmount && !TryAmount(amount.value, out units))
                 {
+                    message.AddToClassList("is-warning");
                     message.text = "请输入有效的非负金额，最多两位小数。";
                     return;
                 }
                 Submit(action, units, needsTarget ? ids[destination.index] : "");
             }, "bank-submit", "primary");
-            confirm.style.backgroundColor = Brand;
-            confirm.style.color = Color.white;
+            // [任务 08 / 09c] 统一确认按钮的颜色与宽度。
             fields.Add(confirm);
         }
     }

@@ -53,7 +53,7 @@ namespace StockSim.Unity
                 Line("\n调查    /    " + _sim.CaseTitle);
                 if (_sim.Clues.Count >= 4) Line(_sim.CaseReview);
                 else Line(_sim.CaseWaived ? "已放弃判断。" : _sim.Verdict.HasValue ? "已提交，等待公告。" :
-                    "已收到 " + _sim.Clues.Count + " 份材料，第 5 日 10:30 截稿。");
+                    "已收到 " + _sim.Clues.Count + " 份材料，第 " + _sim.CaseVerdictDay + " 日 " + _sim.CaseDeadlineText + " 截稿。");
             }
             foreach (var issue in _sim.ReadOutlook())
             {
@@ -65,10 +65,7 @@ namespace StockSim.Unity
                 Line("对照结果    " + issue.Result);
                 for (int i = 0; i < issue.Clippings.Count && i < 3; i++) Line("材料    " + issue.Clippings[i]);
                 if (issue.Clippings.Count > 3) Line("其余 " + (issue.Clippings.Count - 3) + " 份材料收在「手记 / 前瞻回看」。");
-                Line(issue.Category == "政策" ? "导师批注    统计只反映报道数量。下期选一家公司，对照政策实施日期与它的成本变化。"
-                    : issue.Category == "财报" ? "导师批注    报告解释了利润变化，仍需核实是否来自一次性收入。下一次对比同一公司的两期利润。"
-                    : issue.Category == "行业" ? "导师批注    订单条数无法说明规模。下期给每条材料补上交付时间和金额，再比较需求。"
-                    : "导师批注    回看哪份材料改变了你的判断。公告只核实了这一件事，不能解释当日所有波动。");
+                Line(MentorComment(issue, note));
             }
             Line("\n逐笔对照    /    " + (_sim.FinishedEarly ? "以结算时刻的报价为准" : "以各自收盘价为准"));
             if (review.Outcomes.Count == 0) Line("今天没有主动成交。");
@@ -79,5 +76,38 @@ namespace StockSim.Unity
                 Line(item.Reason + "    " + item.Ticker + "    已实现 " + Change(item.NetPnl) + " 元");
             return body.ToString().TrimEnd();
         }
+
+        // 导师记得你写过什么：留下过判断的，批注引用你自己的话追问；没留判断的才给通用建议。
+        static string MentorComment(OutlookIssue issue, OutlookNote note)
+        {
+            string recall = note.Text.Length > 0
+                ? "你在 " + note.WrittenAt + " 写下「" + Abbrev(note.Text.Replace("<", "＜").Replace(">", "＞")) + "」。"
+                : "这一次你没有留下判断。";
+            string follow;
+            switch (issue.Category)
+            {
+                case "政策":
+                    follow = note.Text.Length > 0
+                        ? "对照结果：是报道数量改变了你的判断，还是口径？把答案记到下期。"
+                        : "统计只反映报道数量。下期选一家公司，对照政策实施日期与它的成本变化。";
+                    break;
+                case "财报":
+                    follow = note.Text.Length > 0
+                        ? "结果与你的判断一致吗？不一致时，回看是哪份材料被高估了。"
+                        : "报告解释了利润变化，仍需核实是否来自一次性收入。下一次对比同一公司的两期利润。";
+                    break;
+                case "行业":
+                    follow = note.Text.Length > 0
+                        ? "你的判断命中了吗？给每条材料补上交付时间和金额，下期再比较。"
+                        : "订单条数无法说明规模。下期给每条材料补上交付时间和金额，再比较需求。";
+                    break;
+                default:
+                    follow = "回看哪份材料改变了你的判断。公告只核实了这一件事，不能解释当日所有波动。";
+                    break;
+            }
+            return "导师批注    " + recall + follow;
+        }
+
+        static string Abbrev(string text) => text.Length <= 36 ? text : text.Substring(0, 36) + "…";
     }
 }

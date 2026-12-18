@@ -6,12 +6,69 @@ namespace StockSim.Unity
 {
     internal static class Desk
     {
-        public static readonly Color Ink = new Color32(241, 245, 249, 255);
-        public static readonly Color Muted = new Color32(148, 163, 184, 255);
-        public static readonly Color Accent = new Color32(56, 189, 248, 255);
-        public static readonly Color Amber = new Color32(251, 191, 36, 255);
-        public static readonly Color Violet = new Color32(167, 139, 250, 255);
-        public static readonly Color Background = new Color32(11, 15, 23, 255);
+        // [任务 01] 文字、交互和画布色与 Market.uss 同步
+        public static readonly Color Ink = new Color32(218, 228, 239, 255);
+        public static readonly Color Muted = new Color32(159, 177, 198, 255);
+        public static readonly Color Accent = new Color32(128, 200, 237, 255);
+        public static readonly Color Amber = new Color32(245, 158, 11, 255);
+        public static readonly Color Violet = new Color32(129, 140, 248, 255);
+        public static readonly Color Background = new Color32(13, 19, 28, 255);
+
+        // [任务 01] 静态区域在 UI Builder 中编排。动态列表和回调仍由页面实例管理。
+        public static VisualElement Template(string name)
+        {
+            var frame = new VisualElement();
+            Resources.Load<VisualTreeAsset>(name).CloneTree(frame);
+            var view = frame[0];
+            view.RemoveFromHierarchy();
+            return view;
+        }
+
+        // [任务 10/12] 同一幅图集分成六个场景，内收三个像素，避免双线性采样串色。
+        public static Image Scene(string id)
+        {
+            int cell = id == "1929" ? 0 : id == "2009" ? 1 : id == "2017" ? 2 :
+                       id == "2000" ? 3 : id == "2100" ? 4 : 5;
+            var atlas = Resources.Load<Texture2D>("Stories");
+            float x = 3f / atlas.width, y = 3f / atlas.height;
+            var image = new Image {
+                image = atlas, pickingMode = PickingMode.Ignore, scaleMode = ScaleMode.ScaleAndCrop,
+                uv = new Rect(cell % 2 * .5f + x, (2 - cell / 2) / 3f + y, .5f - 2*x, 1f/3f - 2*y)
+            };
+            image.AddToClassList("story-art");
+            return image;
+        }
+
+        // [任务 14] 只在页面真正切换时启动，行情刷新不重放。交互区域始终保持可点击。
+        public static void Reveal(VisualElement view)
+        {
+            view.AddToClassList("reveal");
+            view.AddToClassList("arriving");
+            view.schedule.Execute(() => view.RemoveFromClassList("arriving")).StartingIn(16);
+        }
+
+        // [任务 01] 在弹窗背后铺两层偏移的透明色阶，独立于内容和鼠标命中。
+        public static void Elevate(VisualElement panel)
+        {
+            // [任务 01/09c] 独立执勤窗口也可能在主题加载前创建。投影始终脱离布局流，
+            // 避免定位回调改变父节点高度，反过来再次移动弹窗。
+            var shade = Box("shade");
+            shade.style.position = Position.Absolute;
+            shade.pickingMode = PickingMode.Ignore;
+            var core = Box("shade-core");
+            core.style.position = Position.Absolute;
+            core.pickingMode = PickingMode.Ignore;
+            shade.Add(core);
+            panel.parent.Insert(0, shade);
+            panel.RegisterCallback<GeometryChangedEvent>(e =>
+            {
+                Rect box = e.newRect;
+                shade.style.left = box.x - 10;
+                shade.style.top = box.y + 1;
+                shade.style.width = box.width + 20;
+                shade.style.height = box.height + 18;
+            });
+        }
 
         public static VisualElement Box(string css)
         {
@@ -50,10 +107,27 @@ namespace StockSim.Unity
         {
             VisualElement screen = origin;
             while (screen.parent != null && !screen.ClassListContains("screen")) screen = screen.parent;
+            // [任务 01/09c] 单独启动岗位与通过交易页打开时使用同一个基础样式。
+            var theme = Resources.Load<StyleSheet>("Market");
+            if (!screen.styleSheets.Contains(theme)) screen.styleSheets.Add(theme);
             var layer = Box("overlay");
             layer.name = "desk-modal";
-            layer.Add(build(() => layer.RemoveFromHierarchy()));
+            var close = new Action(() => layer.RemoveFromHierarchy());
+            // [任务 01/14] 浮层有轻微投影和短入场，不修改窗口子项的索引。
+            var panel = build(close);
+            layer.Add(panel);
+            Elevate(panel);
+            Reveal(panel);
+            // 弹窗自己吃下 Esc：不再需要找角落里的小按钮，也不会穿透到底层的行情快捷键。
+            layer.focusable = true;
+            layer.RegisterCallback<KeyDownEvent>(e =>
+            {
+                if (e.keyCode != KeyCode.Escape) return;
+                e.StopPropagation();
+                close();
+            });
             screen.Add(layer);
+            layer.Focus();
         }
 
         public static VisualElement Guide(Action close)
@@ -87,7 +161,10 @@ namespace StockSim.Unity
                 scroll.Add(row);
             }
             panel.Add(scroll);
-            panel.Add(Action("知道了", close, "primary"));
+            // [任务 09c] 弹窗底部按钮紧凑右对齐
+            var footer = Box("dialog-actions");
+            footer.Add(Action("知道了", close, "primary"));
+            panel.Add(footer);
             return panel;
         }
     }

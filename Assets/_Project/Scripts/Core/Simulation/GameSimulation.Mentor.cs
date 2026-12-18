@@ -30,6 +30,8 @@ namespace StockSim.Core
         readonly List<AutomaticClose> _automaticCloses = new List<AutomaticClose>();
         int _automaticDay = -1, _firstAuditDay = -1;
         readonly List<string> _careerLog = new List<string>();
+        // 林澈记得你被退回过几次回单。反馈随次数升级，不再每次都是同一句模板。
+        int _receiptMisses;
         public IReadOnlyList<string> CareerLog => _careerLog;
         public Money MentorProfit { get; private set; }
         public Fill MentorReceipt { get; private set; }
@@ -183,14 +185,20 @@ namespace StockSim.Core
                 + fill.ClosedPnl.Value.ToSignedYuanString() + " 元。";
             if ((ReceiptResult)answer != result)
             {
-                string feedback = entry + "林澈退回了回单，请对照价差和费用重新判断。";
+                _receiptMisses++;
+                string feedback = entry + (_receiptMisses == 1
+                    ? "林澈退回了回单，请对照价差和费用重新判断。"
+                    : _receiptMisses == 2
+                        ? "林澈在回单边上写：第二次退回了。先算价差，再依次减去开仓费和平仓费，顺序别反。"
+                        : "林澈把你前 " + (_receiptMisses - 1) + " 次退回的回单一起放在桌上：还是同一个错。价差减两笔费用，算完再交。");
                 LogCareer(feedback);
                 return CommandResult.Success(feedback);
             }
             if (MentorReviews == 0) _firstAuditDay = _day;
             MentorReviews++;
             MentorReceipt = null;
-            LogCareer(entry + "已通过第 " + MentorReviews + " 次复核。");
+            LogCareer(entry + "已通过第 " + MentorReviews + " 次复核" +
+                (_receiptMisses > 0 ? "，退回 " + _receiptMisses + " 次后改正" : "") + "。");
             return CommandResult.Success(MentorNext);
         }
 

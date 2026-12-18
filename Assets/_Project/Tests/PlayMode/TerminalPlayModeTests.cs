@@ -158,8 +158,13 @@ namespace StockSim.Tests
             void Key(string name) => Activate(_root.Q<Button>("bank-" + name));
             Key("open-jiangzuo");
             yield return null;
+            // [任务 08] PC 默认接受直接输入。展开数字盘后才可用实体按键。
             Key("tab-deposit");
+            Assert.AreEqual(DisplayStyle.None, _root.Q("bank-keypad").style.display.value);
+            Key("keypad-toggle");
+            Assert.AreEqual(DisplayStyle.Flex, _root.Q("bank-keypad").style.display.value);
             foreach (char digit in "1000") Key("digit-" + digit);
+            Key("keypad-toggle");
             Assert.AreEqual("1000", _root.Q<TextField>("bank-amount").value);
             Key("submit");
             var source = _sim.Vault("jiangzuo");
@@ -257,6 +262,70 @@ namespace StockSim.Tests
                 Assert.AreEqual(down, QuoteColors.ForChange(-1));
             }
             finally { QuoteColors.RedUp = previous; }
+        }
+
+        // [任务 01/03/04/05/06c/10a] 验证实际导入的模板、字体和默认布局的可视面积。
+        [UnityTest]
+        public IEnumerator Terminal_TemplatesAllocateSpaceAndKeepDraftAcrossDrawers()
+        {
+            var ui = new MarketView(_root);
+            ui.BindPrefs(new TerminalPrefs { SimpleLayout = true });
+            ui.ShowStock();
+            ui.RefreshTerminal(_sim);
+            yield return null;
+            yield return null;
+            var chart = _root.Q("desk-chart");
+            Assert.AreSame(chart, ui.Chart.parent);
+            Assert.Greater(ui.Chart.worldBound.height, _root.worldBound.height * 0.70f);
+            Assert.Greater(ui.Chart.worldBound.width, _root.worldBound.width * 0.70f);
+            Assert.AreSame(_root.Q(className: "board-row"), _root.Q("objectives").parent);
+            Assert.NotNull(Resources.Load<Font>("TerminalMono"));
+            Assert.NotNull(Resources.Load<Texture2D>("Stories"));
+            var card = Resources.Load<VisualTreeAsset>("ChapterCard").CloneTree();
+            Assert.NotNull(card.Q<Button>("start"));
+            Assert.NotNull(card.Q<Button>("details"));
+            var field = _root.Q<TextField>("order-quantity");
+            field.value = "300";
+            Assert.AreEqual(DisplayStyle.None, _root.Q("desk-depth").style.display.value);
+            Activate(_root.Q<Button>("toggle-depth"));
+            Activate(_root.Q<Button>("toggle-ledger"));
+            Activate(_root.Q<Button>("ledger-tab-2"));
+            yield return null;
+            Assert.AreEqual(DisplayStyle.Flex, _root.Q("desk-depth").style.display.value);
+            Assert.AreEqual(DisplayStyle.Flex, _root.Q(className: "orders-log").style.display.value);
+            // [任务 04/06d] 账本收起后仍能直接点击其他标签，保留委托草稿。
+            Activate(_root.Q<Button>("ledger-collapse"));
+            yield return null;
+            Assert.AreEqual(DisplayStyle.None, _root.Q(className: "orders-log").style.display.value);
+            Activate(_root.Q<Button>("ledger-tab-3"));
+            Assert.AreEqual(DisplayStyle.Flex, _root.Q(className: "fills-log").style.display.value);
+            Assert.AreEqual("300", field.value);
+        }
+
+        // [任务 13a/13b] 普通生涯财报跨多页，跳页、越界与非数字输入都保留可见的有效页码。
+        [UnityTest]
+        public IEnumerator Outlook_PageJumpValidatesInputAndUpdatesResults()
+        {
+            var config = SimConfig.Load(Path.Combine(Application.dataPath, "_Project", "Data"));
+            var ui = new MarketView(_root);
+            ui.BindPrefs(new TerminalPrefs());
+            ui.ShowOutlook(GameSimulation.Start(config));
+            yield return null;
+            Activate(_root.Query<Button>(className: "outlook-tab").ToList().Find(b => b.text == "待公布"));
+            var field = _root.Q<TextField>("outlook-page-input");
+            var jump = _root.Q<Button>("outlook-jump");
+            var first = _root.Q<Button>(className: "outlook-card").name;
+            field.value = "2";
+            Activate(jump);
+            Assert.AreEqual("2", field.value);
+            Assert.AreNotEqual(first, _root.Q<Button>(className: "outlook-card").name);
+            field.value = "abc";
+            Activate(jump);
+            Assert.AreEqual("2", field.value);
+            field.value = "0";
+            Activate(jump);
+            Assert.AreEqual("1", field.value);
+            Assert.AreEqual(first, _root.Q<Button>(className: "outlook-card").name);
         }
 
         [UnityTest]

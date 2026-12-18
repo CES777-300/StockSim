@@ -136,6 +136,20 @@ namespace StockSim.Core
             }
             else
             {
+                // 深度有记忆：每分钟只回填约 1/4 的缺口，大单打出的坑要几分钟才长回来。
+                // 回填按真实经过的分钟数结算，不看盘口被刷新几次。
+                int nowMinute = Clock.TradingDayIndex * 1440 + Clock.MinuteOfDay;
+                if (book.DepthRecoverStamp < 0)
+                    book.DepthRecoverStamp = nowMinute;
+                int elapsed = nowMinute - book.DepthRecoverStamp;
+                if (elapsed > 0)
+                {
+                    book.AskDepthHealth = Math.Min(1f, book.AskDepthHealth + 0.25f * elapsed);
+                    book.BidDepthHealth = Math.Min(1f, book.BidDepthHealth + 0.25f * elapsed);
+                    book.DepthRecoverStamp = nowMinute;
+                }
+                book.SyntheticAskShares = 0;
+                book.SyntheticBidShares = 0;
                 int prevAsk = 0, prevBid = 0;
                 for (int level = 1; level <= 5; level++)
                 {
@@ -144,14 +158,18 @@ namespace StockSim.Core
                     {
                         int delta = Math.Max(lot, ask.Value.Shares - prevAsk);
                         prevAsk = ask.Value.Shares;
-                        book.LiveBook.SeedLevel(Side.Sell, ask.Value.Price, delta);
+                        int scaled = Math.Max(lot, (int)(delta * book.AskDepthHealth));
+                        book.SyntheticAskShares += scaled;
+                        book.LiveBook.SeedLevel(Side.Sell, ask.Value.Price, scaled);
                     }
                     DepthBand? bid = EstimateBandFor(book, Side.Sell, level);
                     if (bid.HasValue)
                     {
                         int delta = Math.Max(lot, bid.Value.Shares - prevBid);
                         prevBid = bid.Value.Shares;
-                        book.LiveBook.SeedLevel(Side.Buy, bid.Value.Price, delta);
+                        int scaled = Math.Max(lot, (int)(delta * book.BidDepthHealth));
+                        book.SyntheticBidShares += scaled;
+                        book.LiveBook.SeedLevel(Side.Buy, bid.Value.Price, scaled);
                     }
                 }
             }
@@ -167,6 +185,33 @@ namespace StockSim.Core
                     book.LiveBook.SeedLevel(o.Side, o.LimitPrice, o.Quantity);
             }
             return book.LiveBook;
+        }
+
+        /// <summary>市价单真实消耗盘口深度，并按吃掉合成流动性的比例扣减健康度（下几分钟只部分回填）。</summary>
+        public IReadOnlyList<BookTrade> ConsumeBookLiquidity(Side side, int quantity, Book book = null)
+        {
+            book = book ?? ActiveBook();
+            OrderBook live = EnsureLiveOrderBook(book);
+            int synthetic = side == Side.Buy ? book.SyntheticAskShares : book.SyntheticBidShares;
+            var trades = live.MatchMarket(side, quantity);
+            if (trades.Count > 0 && synthetic > 0)
+            {
+                int filled = 0;
+                for (int i = 0; i < trades.Count; i++)
+                    filled += trades[i].Quantity;
+                float hit = Math.Min(1f, filled / (float)synthetic);
+                if (side == Side.Buy)
+                {
+                    book.AskDepthHealth = Math.Max(0f, book.AskDepthHealth * (1f - hit));
+                    book.SyntheticAskShares = Math.Max(0, book.SyntheticAskShares - filled);
+                }
+                else
+                {
+                    book.BidDepthHealth = Math.Max(0f, book.BidDepthHealth * (1f - hit));
+                    book.SyntheticBidShares = Math.Max(0, book.SyntheticBidShares - filled);
+                }
+            }
+            return trades;
         }
 
         DepthBand? EstimateBandFor(Book book, Side side, int level)

@@ -31,6 +31,7 @@ namespace StockSim.Core
         public readonly HashSet<string> NewsKinds = new HashSet<string>();
         public readonly HashSet<string> Achievements = new HashSet<string>();
         public readonly HashSet<string> Endings = new HashSet<string>();
+        public readonly HashSet<string> ChaptersCleared = new HashSet<string>();
         public readonly List<MuseumEntry> Museum = new List<MuseumEntry>();
         public int Runs;
 
@@ -94,6 +95,7 @@ namespace StockSim.Core
             Set(json, "news", NewsKinds);
             Set(json, "achievements", Achievements);
             Set(json, "endings", Endings);
+            Set(json, "chapters", ChaptersCleared);
             json.Append(",\"museum\":[");
             for (int i = 0; i < Museum.Count; i++)
             {
@@ -135,6 +137,7 @@ namespace StockSim.Core
             Read(root, "news", profile.NewsKinds);
             Read(root, "achievements", profile.Achievements);
             Read(root, "endings", profile.Endings);
+            Read(root, "chapters", profile.ChaptersCleared);
             if (root.Has("museum"))
             {
                 List<JsonValue> items = root.Require("museum").Array;

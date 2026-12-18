@@ -4,6 +4,7 @@
   "lotSize": 100,
   "limitBps": 1000,
   "allowShort": true,
+  "maxLeverage": 5,
   "tickUnits": 100,
   "commissionNumerator": 25,
   "commissionDenominator": 100000,

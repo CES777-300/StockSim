@@ -41,6 +41,8 @@ namespace StockSim.Core
         public int TPlusDays = 1;
         public bool AllowShort;
         public int Leverage = 1;
+        /// <summary>玩家可选杠杆上限（0 = 跟随 Leverage/卖空推导）。Leverage 是默认生效倍数，MaxLeverage 只是放开选择权。</summary>
+        public int MaxLeverage;
         public bool CanRoll;
         public int CircuitBreakerBps;
         public SessionWindow[] Sessions;

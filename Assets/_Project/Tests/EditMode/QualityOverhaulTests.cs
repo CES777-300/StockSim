@@ -158,6 +158,23 @@ namespace StockSim.Tests
         }
 
         [Test]
+        public void StockExchanges_OpenChoiceUpTo5x_WhileDefaultsStayUntouched()
+        {
+            var sim = GameSimulation.Start(Config(), false);
+            Assert.IsTrue(sim.SwitchStock("LJ001").Ok);
+            // maxLeverage 只放开选择权：默认生效杠杆仍是 1 倍，老存档和章节设计不受影响
+            Assert.AreEqual(1, sim.Rules.Leverage);
+            Assert.AreEqual(1, sim.EffectiveLeverage(sim.Rules));
+            Assert.AreEqual(5, sim.MaxLeverageFor(sim.Rules));
+            Assert.IsTrue(sim.SetLeverage(5).Ok);
+            Assert.AreEqual(5, sim.EffectiveLeverage(sim.Rules));
+            Assert.IsFalse(sim.SetLeverage(10).Ok, "股票所上限 5 倍");
+            Assert.IsTrue(sim.SwitchStock("CC001").Ok);
+            Assert.AreEqual(10, sim.MaxLeverageFor(sim.Rules), "加密所维持 10 倍");
+            Assert.IsTrue(sim.SetLeverage(10).Ok);
+        }
+
+        [Test]
         public void BankVault_EarnsDailyInterestAboveThreshold()
         {
             var sim = GameSimulation.Start(Config(), false);
@@ -211,6 +228,15 @@ namespace StockSim.Tests
             var cfg = Config();
             Assert.AreEqual(1, cfg.Exchanges["xindalu"].Sessions.Length, "美股不应有中国式午休");
             Assert.AreEqual(1, cfg.Exchanges["crypto"].Sessions.Length, "加密市场应为连续交易时段");
+            // 全市场按时段序号齐步推进：各所时段总长必须一致（240 分钟），否则跨所分钟流错位。
+            // 24 小时制加密所与这套时钟不兼容，要做就是时钟架构改造的独立里程碑。
+            foreach (string id in cfg.Exchanges.Keys)
+            {
+                int minutes = 0;
+                foreach (SessionWindow window in cfg.Exchanges[id].Sessions)
+                    minutes += window.CloseMinute - window.OpenMinute;
+                Assert.AreEqual(240, minutes, id + " 时段总长必须与其他交易所一致");
+            }
             Assert.AreEqual(3, cfg.Exchanges["dazong"].Sessions.Length, "大宗期货应含夜盘时段");
             Assert.AreEqual(2, cfg.Exchanges["dongfang"].Sessions.Length);
         }

@@ -124,7 +124,7 @@ namespace StockSim.Tests
             Choose(sim, 1, 1);
             Day(sim, 7);
             Choose(sim, 2, 1);
-            Assert.IsTrue(sim.CanFinishEarly);
+            Assert.IsFalse(sim.CanFinishEarly, "第七日：决定后果与第三条主线尚未落地，剧情未落幕");
             long price = sim.Market.Prices.Last.Units - sim.Rules.TickUnits;
             int quantity = (int)(Money.FromYuan(80000).Units / price);
             Assert.IsTrue(sim.PlaceOrder(Side.Buy, OrderType.Limit, quantity, price).Ok);
@@ -132,8 +132,12 @@ namespace StockSim.Tests
             Assert.IsFalse(sim.CanFinishEarly);
             Assert.IsTrue(sim.CancelOrder(sim.OpenOrders.Single().Id).Ok);
             sim.RunToReview();
+            Assert.IsFalse(new FinishEarlyCommand().Apply(sim).Ok, "第七日结算仍被剧情落幕拦截");
+            Day(sim, 9);
+            sim.RunToReview();
+            Assert.IsTrue(sim.NewsTape.Any(n => n.ArchetypeId == "era:1929:2:1"), "已亲眼看到最后决定的市场后果");
             Assert.IsTrue(new FinishEarlyCommand().Apply(sim).Ok);
-            Assert.AreEqual(7, sim.ClosingEquity.Count);
+            Assert.AreEqual(9, sim.ClosingEquity.Count);
             StringAssert.Contains("家庭储备", sim.EraEpilogue);
             StringAssert.Contains("以货抵欠", sim.EraEpilogue);
             var back = Reload(sim);
@@ -160,7 +164,7 @@ namespace StockSim.Tests
                 if (!sim.Solved) StringAssert.Contains("撤版", sim.CurrentDecision.Title);
                 Choose(sim, 2, 0);
                 Assert.IsTrue(sim.CanDelegate);
-                Assert.AreEqual(sim.Solved, sim.ReachedTarget);
+                Assert.IsFalse(sim.ReachedTarget, "第七日：决定后果与第三条主线尚未落地，剧情未落幕");
                 if (!sim.Solved)
                 {
                     Assert.IsFalse(new FinishEarlyCommand().Apply(sim).Ok);
@@ -172,6 +176,17 @@ namespace StockSim.Tests
                     continue;
                 }
                 solved++;
+                // 推进到剧情落幕：2017 的决定后果与第三条主线都在第 8 日
+                int beatGuard = 0;
+                while (!sim.CanFinishEarly && beatGuard++ < 20000)
+                {
+                    if (sim.Phase == SessionPhase.Trading) sim.Tick();
+                    else Assert.IsTrue(sim.AdvanceToNextOpen());
+                }
+                Assert.IsTrue(sim.CanFinishEarly, "主线全部落地后应能提前结算");
+                Assert.GreaterOrEqual(sim.RunDay, 8, "2017 第三条主线报道在第 8 日，结算不能更早");
+                Assert.IsTrue(sim.NewsTape.Any(n => n.ArchetypeId == "era:2017:2:0"), "已亲眼看到最后决定的市场后果");
+                Assert.IsTrue(sim.ReachedTarget, "答对调查且剧情落幕后完整达成");
                 for (int i = 0; i < 10; i++) sim.Tick();
                 long price = sim.Market.Prices.Last.Units - sim.Rules.TickUnits;
                 Assert.IsTrue(sim.PlaceOrder(Side.Buy, OrderType.Limit, 1, price).Ok);
@@ -179,12 +194,14 @@ namespace StockSim.Tests
                 string time = sim.Clock.TimeText;
                 Money equity = sim.Equity();
                 Assert.IsTrue(new FinishEarlyCommand().Apply(sim).Ok);
+                Assert.Greater(sim.CaseReward.Units, 0L, "答对案件：线人奖金应在提前收官时入账");
+                equity += sim.CaseReward;
                 Assert.IsFalse(new FinishEarlyCommand().Apply(sim).Ok);
                 Assert.IsFalse(sim.AdvanceToNextOpen());
-                Assert.AreEqual(equity, sim.Equity());
+                Assert.AreEqual(equity, sim.Equity(), "奖励只发一次，重复提前收官不再进账");
                 Assert.AreEqual(0, sim.OpenOrders.Count);
                 Assert.AreEqual(time, sim.Clock.TimeText);
-                Assert.AreEqual(7, sim.ClosingEquity.Count);
+                Assert.AreEqual(8, sim.ClosingEquity.Count, "第 8 日盘中结算：7 个日结 + 当刻净值");
                 var back = Reload(sim);
                 Assert.IsTrue(back.Finished && back.FinishedEarly && back.ReachedTarget);
                 Assert.AreEqual(time, back.Clock.TimeText);

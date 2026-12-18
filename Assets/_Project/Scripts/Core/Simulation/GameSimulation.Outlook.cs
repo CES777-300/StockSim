@@ -259,7 +259,7 @@ namespace StockSim.Core
                 foreach (var clue in Clues) items.Add(Clip(clue));
                 rows.Add(new OutlookIssue("case", "特稿", CaseTitle, CaseQuestion,
                     CaseCompany + "    已公开 " + Clues.Count + " / 4 份材料", CaseGuide + " 在手记页提交正式判断。",
-                    _firstDay + 4, DateAtStartOffset(4) + "  10:30", Clues.Count >= 4 ? Clues[3].Headline : "", items));
+                    _firstDay + _caseVerdictDay - 1, DateAtStartOffset(_caseVerdictDay - 1) + "  " + CaseDeadlineText, Clues.Count >= 4 ? Clues[3].Headline : "", items));
             }
             if (Chapter != null)
             {

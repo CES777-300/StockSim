@@ -41,6 +41,8 @@ namespace StockSim.EditorTools
                 throw new BuildFailedException(report.summary.result.ToString());
             string directory = output + "/StockSim_Data/StreamingAssets/StockSim";
             SimConfig.Load(directory);
+            // [任务 03] Windows 发行包同时附上等宽字体授权。
+            File.Copy("Assets/_Project/UI/Resources/OFL-TerminalMono.txt", output + "/OFL-TerminalMono.txt", true);
             File.Copy("Assets/_Project/UI/Resources/OFL-NotoSansSC.txt", output + "/OFL-NotoSansSC.txt", true);
         }
     }

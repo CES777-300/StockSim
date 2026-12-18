@@ -1,3 +1,4 @@
+/* [任务 12] 生涯使用终端相同的操作色、背景和卡片。 */
 .career-page .career-head, .career-page .career-tabs, .career-page .career-rail {
     flex-direction: row;
     align-items: center;
@@ -11,28 +12,51 @@
 .career-page .career-summary {
     flex-grow: 1;
     white-space: normal;
-    color: #e0e0e0;
-    font-size: 15px;
-    -unity-text-align: middle-center;
+    color: var(--muted);
+    font-size: 14px;
+    -unity-text-align: middle-left;
+}
+/* [任务 12] 胶囊分段栏背景 */
+.career-page .career-tabs {
+    background-color: #0e131a;
+    border-radius: 6px;
+    padding: 4px;
+    border-width: 0;
+    border-color: #1c2430;
 }
 .career-page .career-tabs > Button {
     flex-grow: 1;
-    min-width: 94px;
-    margin: 3px;
+    min-width: 88px;
+    margin: 2px;
+    height: 32px;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    color: var(--muted);
+}
+.career-page .career-tabs > Button:hover {
+    background-color: #18212e;
+    color: #f8fafc;
+}
+.career-page .career-tabs > Button.is-on {
+    background-color: #162638;
+    border-width: 0;
+    border-color: #24587b;
+    color: var(--accent);
 }
 .career-page .card {
-    background-color: #151515;
-    border-color: #373737;
-    border-radius: 4px;
-    padding: 16px;
+    background-color: #111720;
+    border-color: #1c2430;
+    border-top-color: #253142;
+    border-radius: 8px;
+    padding: 16px 18px;
     margin: 8px 0;
 }
 .career-page .card-title {
-    color: #f3f3f3;
-    font-size: 18px;
+    color: #f8fafc;
+    font-size: 17px;
 }
 .career-page .hint {
-    color: #c8c8c8;
+    color: var(--muted);
 }
 .career-page .career-stop {
     flex-grow: 1;
@@ -41,53 +65,80 @@
     margin: 8px 5px 0 0;
     padding: 8px 4px 4px 0;
     border-top-width: 3px;
-    border-top-color: #454545;
-    font-size: 15px;
-    color: #b6b6b6;
+    border-top-color: #242f3f;
+    font-size: 14px;
+    color: var(--muted);
 }
 .career-page .career-stop.achieved {
-    color: #e6e6e6;
-    border-top-color: #929292;
+    color: #cbd5e1;
+    border-top-color: #24587b;
 }
 .career-page .career-stop.now {
-    color: #ffffff;
-    border-top-color: #ffffff;
+    color: var(--accent);
+    border-top-color: var(--accent);
 }
 .career-page .career-callout {
-    font-size: 17px;
+    font-size: 15px;
     white-space: normal;
-    color: #ffffff;
-    background-color: #202020;
+    color: #f1f5f9;
+    background-color: #141b24;
     border-left-width: 3px;
-    border-left-color: #eeeeee;
+    border-left-color: var(--accent);
+    border-radius: 4px;
     padding: 10px 14px;
     margin: 8px 0;
 }
 .career-page .career-offer, .career-page .career-log {
     padding: 9px 0;
     border-bottom-width: 1px;
-    border-bottom-color: #373737;
+    border-bottom-color: #1c2430;
     white-space: normal;
-    font-size: 15px;
-    color: #ececec;
+    font-size: 14px;
+    color: #cbd5e1;
 }
 .career-page .career-rail > .btn {
     margin-top: 8px;
 }
-.career-page Button.chip, .career-page Button.btn, .career-page Button.primary {
-    background-color: #202020;
-    border-color: #454545;
-    color: #eeeeee;
-    border-radius: 4px;
+.career-page Button.chip, .career-page Button.btn {
+    background-color: #161d27;
+    border-color: #242f3f;
+    color: #cbd5e1;
+    border-radius: 5px;
+    min-height: 34px;
+}
+.career-page Button.chip.is-on {
+    background-color: #162638;
+    border-color: #24587b;
+    color: var(--accent);
+}
+.career-page Button.primary {
+    background-color: #24587b;
+    border-color: var(--accent);
+    color: #ffffff;
+    border-radius: 5px;
     min-height: 36px;
 }
-.career-page Button.chip.is-on, .career-page Button.primary {
-    background-color: #f4f4f4;
-    border-color: #f4f4f4;
-    color: #151515;
-}
-.career-page Button.chip:hover, .career-page Button.btn:hover, .career-page Button.primary:hover {
-    background-color: #353535;
-    border-color: #d8d8d8;
+.career-page Button.chip:hover, .career-page Button.btn:hover {
+    background-color: #1e2836;
+    border-color: #3b4d66;
     color: #ffffff;
 }
+.career-page Button.primary:hover {
+    background-color: #0ea5e9;
+    border-color: #7dd3fc;
+    color: #ffffff;
+}
+.career-overview { flex-direction: row; align-items: flex-start; }
+.career-main { flex-grow: 1; flex-basis: 0; }
+.career-brief { width: 30%; padding: 16px; margin: 8px 0 0 16px; background-color: var(--panel); border-radius: 8px; }
+.career-brief .story-art { height: 252px; }
+.career-brief .kv { margin: 4px 0; }
+.career-brief Button, .career-main .card > Button { align-self: flex-end; max-width: 220px; margin-top: 16px; }
+/* [任务 03/09c/12] 借款读数与申请输入分开，避免金额输入横跨全屏。 */
+.loan-split { flex-direction: row; justify-content: space-between; }
+.career-page .card.loan-half { flex-basis: 49%; padding: 22px 26px; }
+.loan-half .loan-amount { color: var(--accent); font-size: 32px; }
+.loan-half .bare-field { margin: 4px 0 10px 0; }
+.loan-half .kv { margin: 6px 0; }
+.loan-half .hint { margin-top: 12px; }
+.loan-half .dialog-actions .primary { background-color: #24587b; }

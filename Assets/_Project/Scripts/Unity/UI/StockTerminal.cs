@@ -24,6 +24,7 @@ namespace StockSim.Unity
         readonly List<VisualElement> _minuteRows = new List<VisualElement>();
         readonly Label _mid = new Label();
         readonly Label _midChange = new Label();
+        readonly Label _spread = new Label();
         readonly Label _tapeEmpty = new Label("等待首分钟收盘");
         readonly Label _noSymbols = new Label();
         readonly Label _volume = new Label();
@@ -45,11 +46,20 @@ namespace StockSim.Unity
         string _selected;
         int _held = -1;
         VisualElement _leftPane, _depthPane, _ticketPane;
+        VisualElement _advancedBar;
+        Button _depthToggle, _ledgerToggle;
+        // [任务 04/06c] 盘口和底部抽屉独立展开。保留各自的标签和滚动位置。
+        bool _depthOpen, _ledgerOpen, _ledgerCollapsed;
+        readonly Button _collapse = Btn("收起明细", "ledger-collapse");
+        int _ledgerIndex;
+        readonly Label _spreadInfo = Desk.Text("", "spread-info");
+        readonly Button _layoutToggle = Btn("简洁");
 
         void SelectInterval(int value)
         {
             Interval = value;
             Zoom = 0;
+            Chart.ResetPan();
             if (value < 0) DailyClicked?.Invoke();
             else MinuteClicked?.Invoke();
         }
@@ -66,10 +76,30 @@ namespace StockSim.Unity
         {
             MaxChart = !MaxChart;
             _expand.text = MaxChart ? "还原" : "放大";
-            Show(_leftPane, !MaxChart);
-            Show(_depthPane, !MaxChart);
             Show(_ticketPane, !MaxChart);
-            Show(_ledger, !MaxChart);
+            ApplyLayout();
+        }
+
+        /// <summary>简洁布局（Polymarket 式聚焦）：默认只留价格、图表、下单卡片；盘口与持仓收进折叠条，专业模式完整呈现。</summary>
+        public void ApplyLayout()
+        {
+            bool simple = _prefs != null && _prefs.SimpleLayout;
+            _root.EnableInClassList("simple", simple);
+            Show(_leftPane, !simple && !MaxChart);
+            Show(_depthPane, !MaxChart && (!simple || _depthOpen));
+            Show(_ledger, !MaxChart && (!simple || _ledgerOpen));
+            Show(_newsStrip, !MaxChart);
+            Show(_advancedBar, simple && !MaxChart);
+            if (_depthToggle != null)
+                _depthToggle.text = _depthOpen ? "收起盘口" : "盘口";
+            if (_ledgerToggle != null)
+                _ledgerToggle.text = _ledgerOpen ? "收起记录" : "交易记录";
+            _layoutToggle.text = simple ? "专业" : "简洁";
+            _layoutToggle.tooltip = simple ? "切换到专业布局：盘口、持仓与全部数据同屏" : "切换到简洁布局：聚焦价格、图表与下单";
+            On(_depthToggle, _depthOpen);
+            On(_ledgerToggle, _ledgerOpen);
+            UpdateLedgerSize();
+            ApplyTicketLayout(simple);
         }
 
         static VisualElement Columns(string css, params string[] titles)
@@ -99,12 +129,16 @@ namespace StockSim.Unity
                 Root = new Button(() => select(_ticker));
                 Root.AddToClassList("symbol-line");
                 var name = Col("symbol-title");
+                // [任务 03] 证券代码和价格使用定宽字形。
+                _code.AddToClassList("mono");
                 _code.AddToClassList("subtle");
                 name.Add(_symbol);
                 name.Add(_code);
                 Root.Add(name);
                 _price.AddToClassList("symbol-num");
+                _price.AddToClassList("num");
                 _pct.AddToClassList("symbol-num");
+                _pct.AddToClassList("num");
                 Root.Add(_price);
                 Root.Add(_pct);
             }
@@ -138,9 +172,9 @@ namespace StockSim.Unity
             open(ticker);
         }
 
-        VisualElement BuildSymbols()
+        // [任务 01] 行情和盘口填充 UXML 提供的容器。
+        VisualElement BuildSymbols(VisualElement box)
         {
-            var box = Col("symbol-pane");
             var bar = Row("panel-tabs");
             foreach (string name in new[] { "行情", "自选", "持仓" })
             {
@@ -235,6 +269,9 @@ namespace StockSim.Unity
             readonly bool _ask;
             readonly int _level;
             string _value;
+            // [任务 14] 每个档位仅在实际价格变化时点亮，复用定时器。
+            long _prior;
+            IVisualElementScheduledItem _fade;
 
             public DepthRow(int level, bool ask, Action<string> setLimit)
             {
@@ -246,10 +283,12 @@ namespace StockSim.Unity
                 Root.Add(_bar);
                 Root.Add(Desk.Text((ask ? "卖 " : "买 ") + level, "level"));
                 _price.AddToClassList("cell");
+                _price.AddToClassList("num");
                 _size.AddToClassList("cell");
+                _size.AddToClassList("num");
                 Root.Add(_price);
                 Root.Add(_size);
-                _bar.pickingMode = PickingMode.Ignore;
+                foreach (var child in Root.Children()) child.pickingMode = PickingMode.Ignore;
             }
 
             public int Shares { get; private set; }
@@ -272,9 +311,19 @@ namespace StockSim.Unity
                 _value = has ? px.ToYuanString() : null;
                 _price.text = _value ?? "—";
                 Color tone = _ask ? QuoteColors.Down : QuoteColors.Up;
+                // [任务 14] 深度底条继续表达量，短暂底色标示跳价方向。
+                if (_prior > 0 && has && _prior != px.Units)
+                {
+                    Color flash = QuoteColors.ForChange(px.Units - _prior);
+                    Root.style.backgroundColor = new Color(flash.r, flash.g, flash.b, 0.22f);
+                    if (_fade == null)
+                        _fade = Root.schedule.Execute(() => Root.style.backgroundColor = StyleKeyword.Null);
+                    _fade.ExecuteLater(180);
+                }
+                _prior = px.Units;
                 _price.style.color = has ? tone : Desk.Muted;
                 _bar.style.backgroundColor = new Color(tone.r, tone.g, tone.b, mine > 0 ? 0.30f : 0.15f);
-                _size.text = !has ? "—" : (mine > 0 ? qty.ToString("N0") + " [我]" : qty.ToString("N0"));
+                _size.text = !has ? "—" : qty.ToString("N0") + (mine > 0 ? " *" : "");
                 _bar.visible = has;
                 Root.SetEnabled(has);
                 Root.tooltip = !has
@@ -283,11 +332,11 @@ namespace StockSim.Unity
             }
         }
 
-        VisualElement BuildDepth()
+        // [任务 03/04] 价差与最新价分行，长数字不会挤掉中间价。
+        VisualElement BuildDepth(VisualElement box)
         {
-            var box = Col("depth-pane");
             var cap = Desk.Text("实时五档     /    撮合", "strip-title");
-            cap.tooltip = "由持久化十档撮合引擎实时维护：成交真实消耗深度，涨跌停显示封单墙，玩家限价单以 [我] 标注。点击价位填入限价。";
+            cap.tooltip = "由持久化十档撮合引擎实时维护：成交真实消耗深度，涨跌停显示封单墙，玩家限价单以 * 标注。点击价位填入限价。";
             box.Add(cap);
             box.Add(Columns("table-head", "档位", "价格", "挂单量"));
             for (int i = 5; i >= -5; i--)
@@ -295,8 +344,12 @@ namespace StockSim.Unity
                 if (i == 0)
                 {
                     var mid = Row("mid-line");
-                    mid.Add(_mid); mid.Add(_midChange);
+                    _mid.AddToClassList("num");
+                    _midChange.AddToClassList("num");
+                    _spread.AddToClassList("spread-label");
+                    mid.Add(_mid); mid.Add(_midChange); mid.Add(_spread);
                     box.Add(mid);
+                    box.Add(_spreadInfo);
                     continue;
                 }
                 var band = new DepthRow(Math.Abs(i), i > 0, value =>
@@ -316,6 +369,9 @@ namespace StockSim.Unity
             for (int i = 0; i < 14; i++)
             {
                 var line = Columns("tape-line", "", "", "");
+                // [任务 03] 右列含万、亿，保持单位的中文字形。
+                line[0].AddToClassList("mono");
+                line[1].AddToClassList("num");
                 _minuteRows.Add(line);
                 tape.Add(line);
             }
@@ -336,6 +392,18 @@ namespace StockSim.Unity
             int change = _current.FindBook(_current.ActiveTicker).ChangeBps();
             _midChange.text = Signed(change);
             _midChange.style.color = QuoteColors.ForChange(change);
+            // Polymarket 式中间价/价差：一眼看出挂单厚薄和滑点成本。
+            OrderBook liveTop = _current.EnsureLiveOrderBook();
+            if (liveTop.Bids.Count > 0 && liveTop.Asks.Count > 0)
+            {
+                long bid = liveTop.Bids[0].Price.Units, ask = liveTop.Asks[0].Price.Units;
+                long midUnits = (bid + ask) / 2;
+                long gap = ask - bid;
+                _spread.text = "价差 " + Money.FromUnits(gap).ToYuanString();
+                _spreadInfo.text = "中间价  " + Money.FromUnits(midUnits).ToYuanString() +
+                    "    差幅  " + (midUnits > 0 ? gap * 10000m / midUnits / 100m : 0m).ToString("0.00") + "%";
+            }
+            else { _spread.text = "价差 —"; _spreadInfo.text = "等待双向报价"; }
             var bars = _current.TodayMinutes;
             Show(_tapeEmpty, bars.Count == 0);
             long total = 0;
@@ -357,11 +425,11 @@ namespace StockSim.Unity
 
         VisualElement BuildWorkspace()
         {
-            var row = Row("trading-desk");
-            _leftPane = BuildSymbols();
-            row.Add(_leftPane);
-            var plot = Col("plot-zone");
-            var toolbar = Row("panel-tabs");
+            // [任务 01/04] 静态布局由 TerminalDesk.uxml 负责，保留原始交互实例。
+            var row = Desk.Template("TerminalDesk");
+            _leftPane = BuildSymbols(row.Q("desk-symbols"));
+            var plot = row.Q("desk-chart");
+            var toolbar = row.Q("desk-tools");
             toolbar.Add(_minute);
             foreach (int step in new [] { 1, 5, 15, 30 })
             {
@@ -404,23 +472,40 @@ namespace StockSim.Unity
             });
             toolbar.Add(smaller);
             toolbar.Add(larger);
+            // [任务 04] 将简洁布局的两项抽屉控制放进图表工具栏。
+            _advancedBar = Row("advanced-bar");
+            _depthToggle = Btn("盘口");
+            _depthToggle.name = "toggle-depth";
+            _depthToggle.clicked += () => { SoundDesk.PlayClick(); _depthOpen = !_depthOpen; ApplyLayout(); };
+            _ledgerToggle = Btn("交易记录");
+            _ledgerToggle.name = "toggle-ledger";
+            _ledgerToggle.clicked += () => { SoundDesk.PlayClick(); _ledgerOpen = !_ledgerOpen; ApplyLayout(); };
+            _advancedBar.Add(_depthToggle);
+            _advancedBar.Add(_ledgerToggle);
+            toolbar.Add(_advancedBar);
             toolbar.Add(_expand);
             _expand.name = "chart-focus";
             _expand.clicked += ExpandChart;
-            plot.Add(toolbar);
+            _layoutToggle.name = "layout-toggle";
+            _layoutToggle.clicked += () =>
+            {
+                SoundDesk.PlayClick();
+                _prefs.SimpleLayout = !_prefs.SimpleLayout;
+                PrefsChanged?.Invoke();
+            };
+            toolbar.Add(_layoutToggle);
+            var indicators = row.Q("desk-indicators");
             _hover.AddToClassList("plot-hover");
             _maReadout.AddToClassList("plot-ma");
-            plot.Add(_hover);
-            plot.Add(_maReadout);
+            indicators.Add(_hover);
+            indicators.Add(_maReadout);
             Chart.AddToClassList("chart");
             plot.Add(Chart);
             _newsStrip.Add(_reaction);
             _newsStrip.Add(_story);
             _newsStrip.RegisterCallback<ClickEvent>(_ => NavNewsClicked?.Invoke());
             plot.Add(_newsStrip);
-            row.Add(plot);
-            _depthPane = BuildDepth();
-            row.Add(_depthPane);
+            _depthPane = BuildDepth(row.Q("desk-depth"));
             _attentionRow.AddToClassList("attention");
             _attentionTrack.AddToClassList("attention-track");
             _attentionFill.AddToClassList("attention-fill");
@@ -428,27 +513,42 @@ namespace StockSim.Unity
             Style(_attentionLabel, "attention-label");
             _attentionRow.Add(_attentionTrack);
             _attentionRow.Add(_attentionLabel);
-            _ticketPane = new ScrollView(ScrollViewMode.Vertical);
-            _ticketPane.AddToClassList("ticket-pane");
+            _ticketPane = row.Q<ScrollView>("desk-ticket");
             _ticketPane.Add(BuildTicket());
-            row.Add(_ticketPane);
             return row;
+        }
+
+        // [任务 06c] 每次展示一张表。空表只占一行，有数据时容纳至多四行再滚动。
+        void UpdateLedgerSize()
+        {
+            int count = _ledgerIndex == 0 ? _held : _ledgerIndex == 2 ? _placed : _executed;
+            // [任务 04/06d] 专业模式保留持仓和成交计数，允许只收起明细。
+            int height = _ledgerCollapsed ? 36 : _ledgerIndex == 1 ? 202 : count <= 0 ? 84 : 80 + 32 * Mathf.Min(4, count);
+            if (_ledger.style.height.value.value != height) _ledger.style.height = height;
         }
 
         void ShowLedger(int index)
         {
+            _ledgerIndex = index;
+            _ledgerCollapsed = false;
+            _collapse.text = "收起明细";
             for (int i = 0; i < _ledgerTabs.Count; i++)
             {
                 On(_ledgerTabs[i], index == i);
                 Show(_ledgerPages[i], i == index);
             }
+            UpdateLedgerSize();
         }
 
-        static VisualElement Table(string title, ScrollView contents, params string[] names)
+        static VisualElement Table(string id, ScrollView contents, params string[] names)
         {
             var block = Col("ledger-block");
-            block.Add(Desk.Text(title, "block-title"));
-            block.Add(Columns("table-head", names));
+            block.AddToClassList("records");
+            block.AddToClassList(id);
+            // [任务 06d] 操作列和实际按钮保持相同宽度。
+            var head = Columns("table-head", names);
+            if (id != "fills-log") head[head.childCount - 1].AddToClassList("action-heading");
+            block.Add(head);
             block.Add(contents);
             return block;
         }
@@ -459,24 +559,24 @@ namespace StockSim.Unity
             _ledger.Add(bar);
             var totals = Row("account-strip");
             totals.Add(Desk.Text("总资产", "subtle"));
+            _equity.AddToClassList("num");
             totals.Add(_equity);
             totals.Add(Desk.Text("账户现金", "subtle"));
+            _cash.AddToClassList("num");
             totals.Add(_cash);
             void Tab(string title, VisualElement page)
             {
                 int i = _ledgerPages.Count;
                 var btn = Btn(title);
+                btn.name = "ledger-tab-" + i;
                 _ledgerTabs.Add(btn);
                 btn.clicked += () => ShowLedger(i);
                 bar.Add(btn);
                 _ledgerPages.Add(page);
                 _ledger.Add(page);
             }
-            var portfolio = Row("ledger-page");
-            portfolio.Add(Table("我的持仓", _positionsTable, "品种", "数量", "成本", "现价", "浮动盈亏"));
-            portfolio.Add(Table("未成交委托", _ordersTable, "时间", "代码", "类型", "数量", "价格", "操作"));
-            portfolio.Add(Table("今日成交", _fillsTable, "时间", "代码", "方向", "数量", "成交价", "费用"));
-            Tab("交易记录", portfolio);
+            // [任务 06c] 分表页签同时展示数量。公司与财报保留原来的 1 号页。
+            Tab("持仓", Table("holdings", _positionsTable, "品种", "数量", "成本", "现价", "浮动盈亏", "操作"));
             var detail = Row("ledger-page");
             foreach (var item in new [] { _company, _report, _career }) item.style.whiteSpace = WhiteSpace.Normal;
             foreach (var info in new [] { Card("公司与调研", _company, _research), Card("财报", _report, "orders"), Card("职业", _career, "orders") })
@@ -487,10 +587,23 @@ namespace StockSim.Unity
                 detail.Add(scroll);
             }
             Tab("公司与财报", detail);
+            Tab("委托", Table("orders-log", _ordersTable, "时间", "代码", "类型", "数量", "价格", "操作"));
+            Tab("成交", Table("fills-log", _fillsTable, "时间", "代码", "方向", "数量", "成交价", "费用"));
             var journal = Btn("交易手记  ↗");
             journal.clicked += () => JournalClicked?.Invoke();
             bar.Add(journal);
             bar.Add(totals);
+            // [任务 04/06d] 重新点击任一标签可还原表格，保留滚动位置和委托草稿。
+            _collapse.name = "ledger-collapse";
+            _collapse.clicked += () =>
+            {
+                if (_ledgerCollapsed) { ShowLedger(_ledgerIndex); return; }
+                _ledgerCollapsed = true;
+                _collapse.text = "展开明细";
+                Show(_ledgerPages[_ledgerIndex], false);
+                UpdateLedgerSize();
+            };
+            bar.Add(_collapse);
             ShowLedger(0);
             return _ledger;
         }
@@ -499,7 +612,7 @@ namespace StockSim.Unity
         {
             _current = sim;
             bool changed = _selected != sim.ActiveTicker || _dayId != sim.Clock.TradingDayIndex;
-            if (changed) _symbolKey = null;
+            if (changed) { _symbolKey = null; Chart.ResetPan(); }
             if (!Input.GetMouseButton(0) || changed) RefreshSymbols();
             RefreshDepth();
             int orders = sim.OpenOrders.Count;
@@ -521,6 +634,11 @@ namespace StockSim.Unity
                     string code = string.IsNullOrEmpty(o.Ticker) ? sim.ActiveTicker : o.Ticker;
                     var row = Columns("ledger-line", MinuteAt(o.MinuteOfDay), code, kind,
                         o.Quantity.ToString(), o.LimitPrice.ToYuanString());
+                    // [任务 03] 委托与成交的时间、代码字段同样等宽。
+                    row[0].AddToClassList("mono");
+                    row[1].AddToClassList("mono");
+                    row[3].AddToClassList("num");
+                    row[4].AddToClassList("num");
                     var cancel = Desk.Action("撤单", () => { SoundDesk.PlayClick(); CancelRequested?.Invoke(o.Id); }, "cancel-line");
                     cancel.name = "cancel-" + o.Id;
                     row.Add(cancel);
@@ -529,8 +647,14 @@ namespace StockSim.Unity
                 for (int i = fills - 1; i >= 0; i--)
                 {
                     var f = sim.TodayFills[i];
-                    _fillsTable.Add(Columns("ledger-line", MinuteAt(f.MinuteOfDay), f.Ticker, f.Side == Side.Buy ? "买入" : "卖出",
-                        f.Quantity.ToString(), f.Price.ToYuanString(), f.Fee.ToYuanString()));
+                    var fillRow = Columns("ledger-line", MinuteAt(f.MinuteOfDay), f.Ticker, f.Side == Side.Buy ? "买入" : "卖出",
+                        f.Quantity.ToString(), f.Price.ToYuanString(), f.Fee.ToYuanString());
+                    fillRow[0].AddToClassList("mono");
+                    fillRow[1].AddToClassList("mono");
+                    fillRow[3].AddToClassList("num");
+                    fillRow[4].AddToClassList("num");
+                    fillRow[5].AddToClassList("num");
+                    _fillsTable.Add(fillRow);
                 }
             }
             int held = 0;
@@ -542,10 +666,16 @@ namespace StockSim.Unity
                 {
                     if (!sim.HasPosition(b.Ticker)) continue;
                     var holding = Columns("ledger-line", b.Name, "", "", "", "");
+                    for (int col = 1; col <= 4; col++) holding[col].AddToClassList("num");
                     holding.userData = b;
                     holding.tooltip = "查看 " + b.Ticker;
                     holding.AddToClassList("holding");
                     holding.RegisterCallback<ClickEvent>(_ => PickStock(b.Ticker));
+                    var sell = Desk.Action("卖出", () => { SoundDesk.PlayClick(); QuickSellClicked?.Invoke(b.Ticker); }, "cancel-line");
+                    sell.name = "sell-" + b.Ticker;
+                    sell.tooltip = "切到 " + b.Ticker + "，以市价卖出全部可卖数量（下单前有确认）";
+                    sell.RegisterCallback<ClickEvent>(evt => evt.StopPropagation());
+                    holding.Add(sell);
                     _positionsTable.Add(holding);
                 }
                 if (_positionsTable.childCount == 0) _positionsTable.Add(Desk.Text("暂无持仓", "table-empty"));
@@ -559,12 +689,31 @@ namespace StockSim.Unity
                 ((Label)row[1]).text = pos.Quantity.ToString();
                 ((Label)row[2]).text = pos.AverageCost.ToYuanString();
                 ((Label)row[3]).text = last.ToYuanString();
-                ((Label)row[4]).text = pnl.ToSignedYuanString();
+                long costBasis = pos.AverageCost.Units * (long)Math.Abs(pos.Quantity);
+                decimal pnlPct = costBasis > 0 ? pnl.Units * 100m / costBasis : 0m;
+                ((Label)row[4]).text = pnl.ToSignedYuanString() + " (" + pnlPct.ToString("+0.00;-0.00;0.00") + "%)";
                 row[4].style.color = QuoteColors.ForChange(pnl.Units);
+            }
+            // [任务 06c/14] 数量改变时同步抽屉、列头与成交反馈。
+            if (_held != held || _placed != orders || _executed != fills)
+            {
+                _ledgerTabs[0].text = "持仓  " + held;
+                _ledgerTabs[2].text = "委托  " + orders;
+                _ledgerTabs[3].text = "成交  " + fills;
+                _ledgerPages[0].EnableInClassList("empty", held == 0);
+                _ledgerPages[2].EnableInClassList("empty", orders == 0);
+                _ledgerPages[3].EnableInClassList("empty", fills == 0);
+                if (!changed && _executed >= 0 && fills > _executed)
+                {
+                    Desk.Reveal(_fillsTable[0]);
+                    _ledgerTabs[3].AddToClassList("just-filled");
+                    _ledgerTabs[3].schedule.Execute(() => _ledgerTabs[3].RemoveFromClassList("just-filled")).StartingIn(420);
+                }
             }
             _held = held;
             _placed = orders;
             _executed = fills;
+            UpdateLedgerSize();
             _selected = sim.ActiveTicker;
             _dayId = sim.Clock.TradingDayIndex;
             // 在图表上叠加当前持仓成本线与已挂止损/止盈触发线

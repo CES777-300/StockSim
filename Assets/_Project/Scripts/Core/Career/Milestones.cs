@@ -48,10 +48,56 @@ namespace StockSim.Core
             "first_fill", "first_research", "ten_percent", "double", "million", "ten_million", "five_exchanges",
             "foreign_card", "emigrate", "credit_card", "bankrupt", "jailed", "free_again", "back_from_ruin",
             "prop_1", "prop_all", "contest_prize", "liquidated", "loan_cleared", "one_year", "watch_short",
-            "shorted", "museum_three"
+            "shorted", "museum_three", "era_all", "theme_all", "chapters_all"
         };
 
-        public static readonly string[] EndingIds = { "freedom", "comeback", "abroad", "desk", "ordinary", "iron_bars", "wiped_out" };
+        public static readonly string[] EndingIds = { "freedom", "comeback", "abroad", "desk", "ordinary", "iron_bars", "wiped_out", "historian" };
+
+        /// <summary>章节通关成就是跨局的，按档案里的通关记录和章节清单判定。</summary>
+        public static List<string> ChapterAchieved(Profile profile, IReadOnlyList<Scenario> chapters)
+        {
+            int era = 0, eraTotal = 0, theme = 0, themeTotal = 0;
+            CountChapters(profile, chapters, ref era, ref eraTotal, ref theme, ref themeTotal);
+            var hits = new List<string>();
+            void Hit(string id, bool when)
+            {
+                if (when && !profile.Achievements.Contains(id))
+                    hits.Add(id);
+            }
+            Hit("era_all", eraTotal > 0 && era >= eraTotal);
+            Hit("theme_all", themeTotal > 0 && theme >= themeTotal);
+            Hit("chapters_all", eraTotal > 0 && themeTotal > 0 && era >= eraTotal && theme >= themeTotal);
+            return hits;
+        }
+
+        /// <summary>档案里的通关记录覆盖了全部章节（年代 + 专题）。</summary>
+        public static bool AllChaptersCleared(Profile profile, IReadOnlyList<Scenario> chapters)
+        {
+            int era = 0, eraTotal = 0, theme = 0, themeTotal = 0;
+            CountChapters(profile, chapters, ref era, ref eraTotal, ref theme, ref themeTotal);
+            return eraTotal > 0 && themeTotal > 0 && era >= eraTotal && theme >= themeTotal;
+        }
+
+        static void CountChapters(Profile profile, IReadOnlyList<Scenario> chapters,
+            ref int era, ref int eraTotal, ref int theme, ref int themeTotal)
+        {
+            if (chapters == null)
+                return;
+            for (int i = 0; i < chapters.Count; i++)
+            {
+                bool cleared = profile.ChaptersCleared.Contains(chapters[i].Id);
+                if (chapters[i].Theme)
+                {
+                    themeTotal++;
+                    if (cleared) theme++;
+                }
+                else
+                {
+                    eraTotal++;
+                    if (cleared) era++;
+                }
+            }
+        }
 
         public static List<string> Achieved(GameSimulation sim, RunStats stats, Profile profile)
         {
@@ -90,8 +136,8 @@ namespace StockSim.Core
             return hits;
         }
 
-        /// <summary>这一局走到了哪个结局；还没有就返回 null。已经拿到过的结局不重复触发。</summary>
-        public static string Ending(GameSimulation sim, RunStats stats, ICollection<string> reachedThisRun)
+        /// <summary>这一局走到了哪个结局；还没有就返回 null。已经拿到过的结局不重复触发。chaptersAll = 档案已覆盖全部章节。</summary>
+        public static string Ending(GameSimulation sim, RunStats stats, ICollection<string> reachedThisRun, bool chaptersAll = false)
         {
             Money equity = sim.Equity();
             string Pick(string id, bool when) => when && !reachedThisRun.Contains(id) ? id : null;
@@ -100,6 +146,7 @@ namespace StockSim.Core
                 ?? Pick("wiped_out", sim.Career.GameOver && !sim.Career.Imprisoned)
                 ?? Pick("freedom", equity.Units >= Freedom)
                 ?? Pick("comeback", (stats.EverBankrupt || stats.EverJailed) && equity.Units >= sim.StartingCash.Units * 2)
+                ?? Pick("historian", chaptersAll)
                 ?? Pick("abroad", sim.Banking.Emigrated && equity.Units >= Abroad)
                 ?? Pick("desk", sim.ComebackBook.Firms.Count > 0 && sim.Comeback.PassedFirms.Count >= sim.ComebackBook.Firms.Count)
                 ?? Pick("ordinary", sim.Clock.TradingDayIndex - stats.StartDay >= OrdinaryDays);

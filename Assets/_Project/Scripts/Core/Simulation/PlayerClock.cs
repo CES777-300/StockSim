@@ -19,11 +19,12 @@ namespace StockSim.Core
         {
             get
             {
-                if (!CaseOpen || RunDay != 5 || Phase != SessionPhase.Trading) return false;
+                if (!CaseOpen || RunDay != _caseVerdictDay || Phase != SessionPhase.Trading) return false;
                 // Deadlines follow the issuer's session even while another market is on screen.
+                // 锚定公告的实际发布分钟（含种子抖动），提醒永远比收卷早 5 分钟。
                 var issuer = FindBook(Clues[0].Ticker);
-                int deadline = (issuer?.Rules ?? _rules).SessionIndex(630);
-                return deadline < 0 ? _minute >= 625 : _rules.SessionIndex(_minute) >= deadline - 5;
+                int deadline = (issuer?.Rules ?? _rules).SessionIndex(_caseReleaseMinute);
+                return deadline < 0 ? _minute >= _caseReleaseMinute - 5 : _rules.SessionIndex(_minute) >= deadline - 5;
             }
         }
         public bool PlayerBlocked => PendingDecision || CaseDue;

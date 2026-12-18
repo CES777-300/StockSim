@@ -41,18 +41,25 @@ namespace StockSim.Core
 
         public CommandResult FinishShift(string jobId, int score, params int[] misprints)
         {
+            return FinishShift(jobId, score, 0L, misprints);
+        }
+
+        public CommandResult FinishShift(string jobId, int score, long incomeUnits, params int[] misprints)
+        {
             if (Phase != SessionPhase.Trading || Imprisoned || _comeback.Job?.Id != jobId || string.IsNullOrEmpty(jobId))
                 return CommandResult.Fail("当前岗位不可执勤");
             if (_comeback.DutyDay == _day || score < 0 || score > 100)
                 return CommandResult.Fail("本日班次已结束或成绩无效");
             if (!ValidProofs(jobId, score, misprints))
                 return CommandResult.Fail("交班校样与成绩不一致。");
-            Note(new ShiftCommand(jobId, score, misprints));
+            Note(new ShiftCommand(jobId, score, incomeUnits, misprints));
             var state = _comeback;
             string jobName = state.Job.Name;
             int penalty = CareerProjects && jobId == "editor" ? EditorBonusPenalty : 0;
             state.DutyDay = _day;
             state.Satisfaction = Math.Max(0, Math.Min(100, state.Satisfaction + (score - 60) / 2));
+            // 小游戏里报出来的收入是真钱：送几单得几单。封顶底薪两倍，只防伪造命令，不限制正常发挥。
+            Money income = Money.FromUnits(Math.Max(0L, Math.Min(incomeUnits, state.Job.Wage.Units * 2L)));
             if (state.Satisfaction < 25)
             {
                 state.FiredFrom = jobId;
@@ -68,6 +75,8 @@ namespace StockSim.Core
                 state.ShiftBonus = Money.FromUnits(state.Job.Wage.Units * state.Satisfaction * score * mult / 10000L);
                 if (penalty > 0)
                     state.ShiftBonus = Money.FromUnits(state.ShiftBonus.Units * (100 - penalty) / 100);
+                Money performance = state.ShiftBonus;
+                state.ShiftBonus += income;
                 string creditNote = "";
                 if (score >= 80)
                 {
@@ -79,7 +88,9 @@ namespace StockSim.Core
                     }
                 }
                 state.ShiftReport = "满意度 " + state.Satisfaction + " / 100    底薪 " + state.Job.Wage.ToYuanString()
-                    + " 元    奖金 " + state.ShiftBonus.ToYuanString() + " 元" + creditNote + "，收盘结算。";
+                    + " 元    奖金 " + performance.ToYuanString() + " 元"
+                    + (income.Units > 0 ? "    跑单实收 " + income.ToYuanString() + " 元" : "")
+                    + creditNote + "，收盘结算。";
             }
             if (CareerProjects)
             {

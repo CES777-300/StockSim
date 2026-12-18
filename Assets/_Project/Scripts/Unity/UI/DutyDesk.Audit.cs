@@ -24,7 +24,15 @@ namespace StockSim.Unity
             VisualElement Row(string[] values, bool header)
             {
                 var row = Desk.Box(header ? "audit-head" : "audit-line");
-                foreach (string value in values) row.Add(Desk.Text(value,"audit-figure"));
+                // [任务 09c] [任务 03] 纯数字凭证列等宽，表头保留中文字体。
+                for (int i = 0; i < values.Length; i++)
+                {
+                    var label = Desk.Text(values[i], "audit-figure");
+                    if (i == 0) label.AddToClassList("audit-id");
+                    if (i == 4) label.AddToClassList("audit-sum");
+                    label.pickingMode = PickingMode.Ignore;
+                    row.Add(label);
+                }
                 grid.Add(row);
                 return row;
             }
@@ -180,13 +188,23 @@ namespace StockSim.Unity
                     (due + (i == error ? offset : 0)).ToString() }, false);
                 items[i] = row;
                 row.name = "voucher-" + i;
+                // [任务 09c] 鼠标整行可点，键盘也可选择下一张凭证。
                 row.focusable = true;
+                row.tooltip = "更正这张凭证";
                 row.RegisterCallback<ClickEvent>(_ => Select(n));
                 row.RegisterCallback<NavigationSubmitEvent>(evt => { Select(n); evt.StopPropagation(); });
             }
             var receipt = Desk.Box("audit-summary");
-            receipt.Add(Desk.Text("银行回单      " + total.ToString("N0") + " 元", "duty-note"));
-            receipt.Add(Desk.Text("账面合计      " + (total+offset).ToString("N0") + " 元", "duty-note"));
+            // [任务 09c] [任务 03] 让玩家先看汇总，再定位错单，金额不夹杂单位。
+            void Amount(string label, int number)
+            {
+                var column = Desk.Box("duty-fill");
+                column.Add(Desk.Text(label + "（元）", "audit-summary-title"));
+                column.Add(Desk.Text(number.ToString("N0"), "audit-total"));
+                receipt.Add(column);
+            }
+            Amount("银行回单", total);
+            Amount("账面合计", total + offset);
             grid.Add(receipt);
             var checks = Desk.Box("duty-row");
             status.AddToClassList("duty-fill");
